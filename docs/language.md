@@ -106,7 +106,7 @@ precise reference.
   are therefore not duplicated in compiler or backend code.
 - **`'c'` is a value, `"c"` is a string.** A character literal (`'0'`, `'Z'`,
   an enum variant like `'a'`) is a single `Bit`/`Logic`/`Char`/enum value; a
-  double-quoted `"…"` is a `string` (a `Char` array) and never stands in for one
+  double-quoted `"…"` is fixed text, a `Char[N]`, and never stands in for one
   scalar — so an enum array is written `{'a', 'b'}`, not `"ab"`. Bit vectors use
   a plain string `"0101"` (logic values by context) or a radix prefix `o"17"` /
   `x"AB"`.
@@ -659,7 +659,7 @@ type Pair<T> = Packet<T>;              // a generic alias
   `self'high`/`self'low`. A base sized by a width (`struct Word<N:
   integer>(Logic[N])`) keeps the ordinary generic meaning.
 - A call's explicit generic arguments may be values as well as types, as a
-  type's may: `float<32, 23>(1.5)`, `read<string>(path)`.
+  type's may: `float<32, 23>(1.5)`, `read<String>(path)`.
 - An applied type heads a path to its associated functions, and is their
   `Self`: in `ufixed<6, 2>::resize(x, Overflow::Wrap, Rounding::Truncate)`,
   `Self'high`/`Self'low` inside `resize` describe `ufixed<6, 2>`, while the
@@ -694,8 +694,8 @@ attribute must be declared (or imported) before it is bound.
 ```siox
 pub attr test: Bool for entity = false;
 pub attr keep: Bool for let, port = false;
-pub attr library: string for entity = "";
-pub attr name: string for entity = "";
+pub attr library: Char[] for entity = "";
+pub attr name: Char[] for entity = "";
 pub attr precedence: integer for impl = 0;
 
 // A vendor integration owns its own metadata namespace.
@@ -1219,7 +1219,7 @@ annotation, a port, an assignment target, a comparison counterpart — overrides
 | `42`      | `integer` | `unsigned[N]` / `signed[N]` |
 | `3.14`    | `real`    | — |
 | `'0'`     | `Char`    | `Bit` / `Logic` / any enum with that char variant |
-| `"abc"`   | `string` (`Char[3]`) | — |
+| `"abc"`   | `Char[3]` (fixed text) | `String` (growable testbench text) |
 | `true`    | `Bool`    | — |
 
 An uncontextualized `'0'` expression has type `Char`, but
@@ -2269,20 +2269,29 @@ impl IndexAssign<Self, Self> for Cursor { /* index and value are Cursor */ }
 (VHDL's `range <>` box):
 
 ```siox
-pub type string = Char[];   // std::text
-s: string[5] in,             // the use supplies the range: Char[5]
+fn count(text: Char[]) -> integer { return text'length; }  // the argument supplies the range
+s: Char[5] in,                                             // a sized use: Char[5]
 ```
 
 A sized index fills an unconstrained array's range. Empty brackets on one
-nest instead: `integer[][]` is an array of `integer[]`, and `string[]` an
-array of strings. In a testbench these are runtime arrays of runtime arrays.
+nest instead: `integer[][]` is an array of `integer[]`. In a testbench these
+are runtime arrays of runtime arrays.
 
 Using an unconstrained array where a concrete size is needed (a port, a
-signal) without supplying one is an error. A **string literal supplies the
-length**: `let s: string = "hello";` infers `Char[5]`, assigns one code
-point per element, and whole-string equality (`s == "hello"`) compares
+signal) without supplying one is an error. A **text literal supplies the
+length**: `let s: Char[] = "hello";` infers `Char[5]`, assigns one code
+point per element, and whole-text equality (`s == "hello"`) compares
 element by element. Whole-array assignment of the same element type and
 length copies (`o = s`).
+
+**Text.** Fixed text is `Char[N]`: a literal, a port, a field, a ROM of
+characters. Growable text is std's `String` (`std::string::String`, in the
+prelude), Rust's `String`: testbench storage with no hardware form. A
+`Char[N]` assigns or passes into a `String` (`let s: String = "hi";`, a
+`String` parameter given a literal); a `String` never becomes a `Char[N]`.
+`String` compares with `String` or fixed text, indexes to a `Char`, prints
+with `{}`, and grows with `push`/`push_str`; `format!(..)` builds one. See
+[std.md](std.md#stdalloc-growable-storage).
 
 **Array literals.** Square brackets build an array value, one expression per
 element, most-significant/first element leftmost:
@@ -3718,8 +3727,8 @@ File-returning primitives are typed initializers. In hardware/top declarations,
 the compiler opens the literal source-relative path and bakes a ROM image into
 the design. In a native `#[test]`, the generated executable opens the path when
 the test runs; there the path may be any string value, resolved against the
-source directory as a literal is. `read<string>` decodes UTF-8 and may create a runtime-sized
-Unicode string. `read<integer>` consumes raw little-endian binary, while a
+source directory as a literal is. `read<String>` decodes UTF-8 into a
+`String` in a test; in hardware `read<Char[N]>` bakes fixed text. `read<integer>` consumes raw little-endian binary, while a
 packed numeric request such as `read<unsigned[16]>` reads the integer data and
 uses the ordinary `unsigned[16](integer)` construction. One numeric element
 consumes `ceil(width / 8)` file bytes. A destination may be one requested value
@@ -3735,7 +3744,7 @@ Rust `Vec` does; an unset `T[]`, or `[]`, is empty. An array of a character
 enum (`read<Logic[]>`, `read<Bit[]>`) reads a text file instead, one symbol per
 element with whitespace skipped, as VHDL textio reads a `std_logic_vector`;
 X/Z values survive element writes and pushes. Runtime arrays nest
-(`integer[][]`, `string[]`): `rows[i][j] = v` and `rows[i].push(v)` act on
+(`integer[][]`): `rows[i][j] = v` and `rows[i].push(v)` act on
 the inner array in place, and assigning or pushing an array copies every
 level. A fixed array or string becomes a runtime one where one is expected
 (`xs = [7, 8, 9]`, `names.push("de")`).
@@ -3746,7 +3755,7 @@ iteration binds it afresh, so assigning it is an error, as for a VHDL loop
 parameter (a body-level `let` of the same name shadows it). Any array iterates
 directly, Python-style — length is the `'length` system attribute. It is an
 elaboration-time fact for declared arrays and a runtime value for an
-unconstrained string returned by `read<string>`. Other scalar values are not
+`String` returned by `read<String>`. Other scalar values are not
 iterable.
 
 `while cond { … }` repeats while its condition holds, tested before each pass
@@ -4028,7 +4037,7 @@ The language kernel provides exactly four base types:
   are not. Storage is an implementation detail.
 
   **A character literal's identity comes from the context type**: against a
-  `Char` (or `string` element) it reads through Unicode — the default
+  `Char` (or an element of text) it reads through Unicode — the default
   table; against `Bit`/`Logic`/an enum it reads as the matching variant
   (`'Z'` is the Logic value, not code point 90); against a future encoding
   type (`Ascii`) it reads through that table. A context that cannot read a
@@ -4049,9 +4058,9 @@ symbol domains themselves), structs, arrays, ranges, value-range
 constraints (3.26), and events. Every other type is declared in `std/` as
 ordinary source, the way VHDL declares `bit`, `boolean` and `std_ulogic`
 in library code — `unsigned[N]`/`signed[N]` derive from `Logic`, `std::numeric`
-derives the C-style ranged integers, and `string` is `Char[N]` with its
-length fixed at elaboration from the initializer (pending
-unconstrained-array machinery). UTF-8 is a std encoding table applied at
+derives the C-style ranged integers, and fixed text is `Char[N]` with its
+length fixed at elaboration from the initializer; growable text is std's
+`String`. UTF-8 is a std encoding table applied at
 source/IO boundaries, never the in-memory shape.
 
 The source declarations and operator/encoding implementations in `core/` and
@@ -4105,8 +4114,8 @@ The metadata declarations include:
 
 ```siox
 pub attr keep: Bool for let, port = false;
-pub attr library: string for entity = "";
-pub attr name: string for entity = "";
+pub attr library: Char[] for entity = "";
+pub attr name: Char[] for entity = "";
 ```
 
 `#[test]` is a directive, not an ordinary metadata attribute. A user-declared

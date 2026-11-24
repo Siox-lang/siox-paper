@@ -12,7 +12,7 @@ Beneath it sits **`core`**: the part of the compiler reachable through the
 language, laid out like rustc's `core`. Its sources
 are in the repository's `core/` directory, compiled into `sioxc`, so
 `core::…` never reads `--std`. It holds what the compiler gives meaning to:
-`Bool`, `string` and `integer`'s methods (`core::primitive`), the hook traits
+`Bool` and `integer`'s methods (`core::primitive`), the hook traits
 (`core::ops`), the comparison traits `Eq`/`Ord` and `Ordering` (`core::cmp`), `From` (`core::convert`), `Default` (`core::default`),
 the built-in macros and `Severity` (`core::macros`), and the attributes the
 compiler reads, `precedence` and `lang` (`core::attrs`). Each declaration
@@ -38,8 +38,9 @@ three base types — `integer`, `real`, and `Char` (a non-numeric character
 *symbol*: numbers exist only through an encoding table in std, and UTF-8 is
 only a source/IO encoding) — plus the type machinery; everything else is
 declared here, the way VHDL declares `bit`, `boolean` and `std_ulogic` in
-`std.standard` / `std_logic_1164` rather than in the compiler. `string` is
-`Char[N]` with elaboration-inferred length.
+`std.standard` / `std_logic_1164` rather than in the compiler. Fixed text is
+`Char[N]` with elaboration-inferred length; growable text is `String`
+(`std::alloc`).
 Where the compiler still special-cases a name for operator semantics, that
 is a documented shim, and the declaration here is canonical.
 
@@ -47,16 +48,18 @@ is a documented shim, and the declaration here is canonical.
 
 | siox module   | VHDL analogue                    | Contents |
 | ------------- | -------------------------------- | -------- |
-| `core::prelude` | (implicit `std.standard`)        | always loaded, built in: `Bool`, `string`, `Boolean`, `Range`, indexing, `Resolve`, `Eq`, `Ord`, `Ordering`, `Default`, `From`, `precedence`, the built-in macros |
-| `core::primitive` | std.standard `boolean`, `string` | `Bool`, `string = Char[]` |
+| `core::prelude` | (implicit `std.standard`)        | always loaded, built in: `Bool`, `Boolean`, `Range`, indexing, `Resolve`, `Eq`, `Ord`, `Ordering`, `Default`, `From`, `precedence`, the built-in macros |
+| `core::primitive` | std.standard `boolean`            | `Bool` |
 | `core::ops`   | (operators are VHDL functions)     | `Add`, `Sub`, `Mul`, `Div`, `Rem`, `Shl`, `Shr`, `And`, `Or`, `Not`, `Neg`, `CustomOperator`, `Prefix`, `Suffix`, `Index`, `IndexAssign`, `Range`, `Boolean`, `Resolve`, `LogicEncoding` |
 | `core::cmp`   |                                    | `Eq`, `Ord` (the comparisons, returning `Bool`), `Ordering` |
 | `core::convert` |                                  | `From` |
 | `core::default` |                                  | `Default` |
-| `core::macros` | `assert ... severity`             | `assert!`, `warn!`, `print!`, `write!`, `error!`, `Severity` |
+| `core::macros` | `assert ... severity`             | `assert!`, `warn!`, `print!`, `format!`, `write!`, `error!`, `Severity` |
 | `core::fmt`   | `'image`, `to_string`              | `Display`, `Formatter`: how a type prints (re-exported by `std::fmt` and both preludes) |
 | `core::attrs` | (attributes; VHDL has none)        | `precedence`, `lang`: the attributes the compiler reads |
-| `std::prelude`| (implicit `std.standard`)          | auto-loaded `Bit`/`Logic`, `unsigned`/`signed`/`sext`, `time`/`frequency` |
+| `std::prelude`| (implicit `std.standard`)          | auto-loaded `Bit`/`Logic`, `unsigned`/`signed`/`sext`, `time`/`frequency`, `String` |
+| `std::alloc`  | `line`, access types (textio)      | growable testbench storage, as Rust's `alloc` crate: `vec`, `string`, `collections` |
+| `std::vec`, `std::string`, `std::collections` | | re-export `std::alloc`'s modules, as Rust's std does |
 | `std::primitive`, `std::cmp`, `std::convert`, `std::default` | | re-export the `core` modules of the same name |
 | `std::logic`  | std.standard + ieee.std_logic_1164 | `Bit`, `ULogic`, `Logic` and their operators; resolution and logic tables |
 | `std::bits`   | ieee.numeric_std                 | `unsigned[N]` / `signed[N]` operators as `Add`/`Sub`/… impls, `Eq`/`Ord` (signed compares signed) |
@@ -283,7 +286,6 @@ draw, without forming a wrapping zero modulo.
 ## `std::text`
 
 ```siox
-pub type string = Char[];
 pub struct Unicode {}   // Unicode::code(c) -> integer, Unicode::char(n) -> Char
 pub struct Ascii {}     // Ascii::code(c) -> integer, -1 outside 7-bit ASCII
 pub fn unicode(c: Char) -> integer;   // shorthand for Unicode::code
@@ -295,8 +297,9 @@ pub fn ascii(c: Char) -> integer;     // shorthand for Ascii::code
 table, so conversion names the table (VHDL's `'pos`/`'val`, made explicit).
 `Char` stores Unicode code points, so `Unicode` is the identity and `Ascii` is
 its 7-bit prefix. The tables are structs with associated functions, so other
-encodings can be added the same way. A `string` takes its length from an
-explicit size (`string[5]`) or from the literal that initializes it.
+encodings can be added the same way. Fixed text, `Char[N]`, takes its length
+from an explicit size (`Char[5]`) or from the literal that initializes it
+(`let s: Char[] = "hello";` is a `Char[5]`).
 
 ## `std::numeric`
 
@@ -362,8 +365,8 @@ giving it semantics; `precedence`, which the parser does read, lives in
 pub attr keep: Bool for let, port = false;  // keep through optimization
 pub attr top: Bool for entity = false;      // the design's top entity, for tools
 pub attr clock: Bool for port = false;      // this port is a clock input
-pub attr library: string for entity = "";   // a foreign entity's library
-pub attr name: string for entity = "";      // a foreign entity's name there
+pub attr library: Char[] for entity = "";   // a foreign entity's library
+pub attr name: Char[] for entity = "";      // a foreign entity's name there
 ```
 
 Bind them with `attr keep for probe = true;`. `top` tells tools such as
@@ -535,12 +538,62 @@ without an impl print in a built-in form: structs and views as
 implement it: the formats print their value, `Complex` prints `re + imi`, and
 a precision applies to the numbers inside.
 
+## `std::alloc`: growable storage
+
+Rust's `alloc` crate, minus everything that exists for pointers. Its storage
+lives in the simulator, so every type here is **testbench storage with no
+hardware form** (`E-P003` outside a `#[test]` entity); a bounded hardware FIFO
+is a different, future type. siox values are copied, so assigning a vector, a
+string or a struct holding one copies its elements. std re-exports the modules
+as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
+
+| type | Rust | SystemVerilog | methods |
+| ---- | ---- | ------------- | ------- |
+| `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `truncate`, `last`, `len`, `is_empty`, `clear`; `v[i]`, `v'length`, `for x in v` |
+| `String` | `alloc::string::String` | `string` | `push`, `push_str`, `len`, `is_empty`, `clear`; `s[i]` (a `Char`), `==` with `String` or `Char[N]`, `{}` |
+| `VecDeque<T>` | `collections::VecDeque` | queue `T q[$]` | `push_back`, `push_front`, `pop_front`, `pop_back`, `front`, `back`, `get`, `len`, `is_empty`, `clear` |
+| `BTreeMap<K, V>` | `collections::BTreeMap` | associative array | `insert`, `get`, `contains_key`, `remove`, `keys`, `values`, `len`, `is_empty`, `clear` |
+| `BTreeSet<T>` | `collections::BTreeSet` | | `insert`, `remove` (both report a change), `contains`, `first`, `last`, `to_vec`, `len`, `is_empty`, `clear` |
+| `BinaryHeap<T>` | `collections::BinaryHeap` | | a max-heap: `push`, `pop`, `peek`, `len`, `is_empty`, `clear` |
+| `LinkedList<T>` | `collections::LinkedList` | | over a `VecDeque`: Rust's list API |
+
+```siox
+use std::collections::{BTreeMap, VecDeque};
+use std::vec::Vec;          // `String` is in the prelude; `Vec` is not (yet)
+
+let names: Vec<String>;
+names.push("alu");
+let seen: BTreeMap<integer, String>;
+seen.insert(3, format!("{}-{}", names[0], 3));
+let queue: VecDeque<integer>;
+queue.push_back(1);
+let next: integer = queue.pop_front();
+```
+
+- **Text.** A `Char[N]` or literal assigns into a `String`, never the reverse.
+  `format!("..", args)` is the text `print!` would write, as a `String`.
+- **Ordered maps.** `BTreeMap` and `BTreeSet` keep their keys in order, so
+  iteration reproduces run to run. Keys need `Ord`.
+- **Results that are `Option` in Rust** (`pop`, `get`, `peek`, `first`) return
+  the element; an empty collection or a missing key stops the test. They become
+  `Option<T>` when payload enums land.
+- **Written in std.** Every collection is ordinary siox over `Vec`
+  (`std/alloc/`). Simplifications with a known cost are marked `ponytail:` in
+  the source: the maps and sets search linearly, `VecDeque::push_front` with
+  no room in front shifts the elements, and `String::push` copies the text.
+- **Not taken:** `Box`, `Rc`, `Arc`, `Weak`, `Cow`, the allocator interface
+  (`Allocator`, `GlobalAlloc`, `Layout`) and raw-part methods (`as_ptr`,
+  `from_raw_parts`): siox has no pointers or references.
+- **Not yet:** iterators over the collections, `to_string`, and the rest of
+  Rust's `Vec`/`String` API (`extend`, `contains`, `sort`, `split`, …).
+
 ## Current boundaries
 
 - **File services execute at the owning phase.** Hardware/top initializers bake
   ROM images during compilation; native `#[test]` locals open fixtures at run
-  time and own fixed binary arrays or dynamically sized Unicode strings. The
-  surface is one typed construct: `read<string>` decodes UTF-8,
+  time and own fixed binary arrays or `String`s. The surface is one typed
+  construct: `read<String>` decodes UTF-8 in a test (`read<Char[N]>` bakes fixed
+  text into hardware),
   `read<integer>` reads raw binary, and packed numeric `read<T>` constructs `T`
   from that integer representation.
 - **Real math is built in**: `std::math`'s `real` functions are compiler

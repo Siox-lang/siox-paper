@@ -1002,7 +1002,7 @@ initializers are elaboration-time ROM images in `Design::Signal::init`;
 `#[test]` locals are excluded from hardware signals and Process runtime storage
 owns their runtime byte/code-point buffers. Both resolve relative paths against
 the source directory recorded in `Design::base_dir`. The single `read<T>`
-construct selects UTF-8 for `string`; numeric types share the raw integer path
+construct selects UTF-8 for `String` (and fixed `Char[N]`); numeric types share the raw integer path
 and then use their normal integer representation/conversion.
 
 ## Cross-cutting conventions

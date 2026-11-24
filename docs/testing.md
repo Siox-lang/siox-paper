@@ -325,7 +325,7 @@ field use even when another consumer demands the whole value. It also guards
 dynamic whole-value selection, invalid checked indices, and signed/arithmetic
 selectors that cannot safely be folded for this proof.
 
-Runtime-owned `string`/`Char[]` values expose a read-only view under their source
+Runtime-owned `String` values expose a read-only view under their source
 name: `text.length` counts Unicode code points, `text.data[i]` reads one code
 point, `text.byte_length` counts UTF-8 bytes and `text.utf8[i]` reads a byte.
 For example, `print *text.data@text.length` displays the entire character array.

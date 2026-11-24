@@ -326,22 +326,22 @@ and its data travel together:
 ```siox
 let rom: unsigned[16][256] = read<unsigned[16]>("rom.bin");
 let raw: integer = read<integer>("word.bin");
-let banner: string = read<string>("banner.txt");
+let banner: String = read<String>("banner.txt");
 ```
 
 In a native `--test` binary these reads happen when the generated executable
-runs. `read<string>` decodes UTF-8. `read<integer>` reads raw little-endian
+runs. `read<String>` decodes UTF-8. `read<integer>` reads raw little-endian
 binary, and `read<T>` for a packed numeric type applies the ordinary
 `T(integer)` construction to each value. Each numeric value consumes
 `ceil(T'length / 8)` bytes. A fixed target keeps its declared length (short
-files zero-fill; long files fail), while an unconstrained `string` owns a
-dynamic Unicode code-point buffer. Missing files, invalid UTF-8, and capacity
+files zero-fill; long files fail; `read<Char[N]>` is fixed text), while a
+`String` owns a dynamic Unicode code-point buffer. Missing files, invalid UTF-8, and capacity
 failures fail the test with the operation and path. Hardware/top initializers
 remain different by design: the same call is a compile-time ROM image baked
 into the object.
 
-A testbench path need not be a literal. Any string works: a string local, an
-element of a string array, or a string read from another fixture. It is
+A testbench path need not be a literal. Any text works: a `String` or `Char[N]`
+local, an element of an array of text, or text read from another fixture. It is
 resolved against the source file's directory when the test runs, exactly as a
 literal is when the test is compiled:
 
@@ -349,7 +349,7 @@ literal is when the test is compiled:
 let names: Char[8][2] = ["word.bin", "wore.bin"];
 let total: integer = 0;
 for fixture in names { total = total + read<integer>(fixture); }
-let listed: string = read<string>("list.txt");   // holds another fixture's name
+let listed: String = read<String>("list.txt");   // holds another fixture's name
 let value: integer = read<integer>(listed);
 ```
 
@@ -374,7 +374,7 @@ array, handle zero. A character enum element (`Logic`, `Bit`) comes from text
 (`sx_runtime_read_symbols`): the runtime stores each symbol's position in the
 enum's symbol list, and the compiler maps positions to the enum's values. It
 lives in the runtime's
-string table, so a `string` and a `T[]` are the same kind of handle.
+string table, so a `String` and a `T[]` are the same kind of handle.
 
 ## Editor support (`siox-lsp`)
 
