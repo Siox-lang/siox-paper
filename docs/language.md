@@ -394,9 +394,12 @@ child instance, `fifo.push(x)` or `y = fifo.pop()`, and elaborates into ports:
 on the child, with the wiring in the parent. A method's writes are
 combinational strobes, active only while it is called; when it is not called,
 every signal it writes falls back to its default. The result comes back in the
-same cycle. A method has one call site per instance (a call in a loop counts as
-several), is called on a direct child only, and cannot yet be called from a
-testbench; a function cannot return an entity. An entity may also expose a
+same cycle. An element of an instance array is called the same way:
+`cells[1].get()` calls that element, and `cells[sel].get()` strobes the element
+`sel` selects and reads its result. A method has one call site per instance (a
+call in a loop counts as several, and a runtime-index call is the call site of
+every element), is called on a direct child only, and cannot yet be called
+from a testbench; a function cannot return an entity. An entity may also expose a
 public **associated function**, `pub static fn`, called as
 `Entity::function(...)`. It has no instance scope,
 cannot access ports or implementation state, and lowers like any other
@@ -409,8 +412,8 @@ receiver, a struct's field is also reachable by its bare name (`value` for
 `self.value`, read or written), its newtype base's fields included; a
 parameter or local of the same name shadows it, and a `static fn` sees no
 fields. A `self` parameter under
-`static fn`, and `static` on a module-level function, are errors. The old
-written `self` parameter still means the receiver and warns to remove it. A
+`static fn`, and `static` on a module-level function, are errors, and so is
+the old written `self` parameter (`fn get(self)`): the receiver is implicit. A
 member that used to be receiver-free and is not marked `static` now has a
 receiver, so a path call to it, or an impl of a trait's `static` member,
 fails with a message naming `static fn`.
