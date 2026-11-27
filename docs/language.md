@@ -727,7 +727,7 @@ signal assignment.
   must be one the declaration lists (`E-P006`).
 
 ```siox
-impl CustomOperator<"nand", Logic, Logic> for Logic {
+impl BinaryOperator<"nand", Logic, Logic> for Logic {
     attr precedence = 40;              // the enclosing implementation
     fn apply(rhs: Logic) -> Logic { ... }
 }
@@ -2471,7 +2471,8 @@ a method named after it, found by lang item; `Rhs` is the right operand's type
 | `/` | `Div<Rhs, Out>` | `div` | `== !=` | `Eq<Rhs>` (`core::cmp`) | `eq`, `ne` |
 | `<<` | `Shl<Rhs, Out>` | `shl` | `< <= > >=` | `Ord<Rhs>` (`core::cmp`) | `lt`, `le`, `gt`, `ge` |
 | `>>` | `Shr<Rhs, Out>` | `shr` | `-a` (unary) | `Neg<Out>` | `neg` |
-| | | | any other | `CustomOperator<"sym", Rhs, Out>` | `apply` |
+| | | | any other, infix | `BinaryOperator<"sym", Rhs, Out>` | `apply` |
+| | | | any other, prefix | `UnaryOperator<"sym", Out>` | `apply` |
 
 ```siox
 impl Add<Complex, Complex> for Complex {
@@ -2489,23 +2490,40 @@ its operator's name. The method can be called directly (`a.add(b)` is
 `fn sum<T: Add<T, T>>(a: T, b: T) -> T`.
 
 Any **other symbol** — a word or punctuation the grammar does not reserve,
-such as `xor`, `nand` or `^^` — is a **user operator**,
-`impl CustomOperator<"sym", Rhs, Out> for T` with `fn apply`, and binds its
-precedence inside its impl:
+such as `xor`, `nand` or `^^` — is a **user operator**: infix,
+`impl BinaryOperator<"sym", Rhs, Out> for T` with `fn apply(rhs: Rhs)`, or
+prefix, `impl UnaryOperator<"sym", Out> for T` with `fn apply()`. Each binds
+its precedence inside its impl:
 
 ```siox
-impl CustomOperator<"xor", Logic, Logic> for Logic {
+impl BinaryOperator<"xor", Logic, Logic> for Logic {
     attr precedence = 35;
     fn apply(rhs: Logic) -> Logic { … }
 }
+impl UnaryOperator<"flip", Logic> for Logic {
+    attr precedence = 100;
+    fn apply() -> Logic { … }
+}
+// a xor b, flip a
 ```
+
+A prefix operator's operand takes every operator binding tighter than its
+precedence: at 85, `twice a * b + c` is `twice (a * b) + c`; at 100,
+`inc a * b` is `(inc a) * b`. Prefix chains nest, `flip flip a`. One symbol
+may be both prefix and infix (`fold a`, `a fold b`), each with its own
+precedence. As in VHDL, where `function "and"` is called `"and"(a, b)`, an
+operator is also called by its string name: `"flip"(a)` is the prefix form
+and `"fold"(a, b)` the infix one. An operator word is reserved wherever it
+is visible, as VHDL reserves `and`: a free function, variable or parameter
+of that name is an error.
 
 A user operator spelled with several punctuation characters (`++`, `**`) is
 read whole, ahead of the standard operator its first character spells, so
 `a ++ b` is one operator and not `a + (+b)`. `->`, `=>` and `//` (a comment)
 are grammar, never operators.
 
-A standard symbol in `CustomOperator` is an error whose help names its trait.
+A standard symbol in `BinaryOperator` is an error whose help names its trait.
+`CustomOperator`, the earlier name of `BinaryOperator`, is an error naming it.
 `Operator`, the single symbol-parameterized trait these replaced, is gone; a
 use of it is an error naming the replacements. Using an operator on a user struct/enum
 without a matching impl is an error (`==`/`!=` stay built-in on enums as
@@ -2532,9 +2550,9 @@ actually passed.
 
 **Reserved symbols cannot be overloaded.** The grammar owns `=`, `::`, `:`,
 `.`, `..`, `->`, `=>`, `,`, `;`, `#`, the brackets, and the like, so a
-`CustomOperator<"=", …>` impl is an error. The six comparison operators
+`BinaryOperator<"=", …>` impl is an error. The six comparison operators
 (`< <= > >= == !=`) are reserved too — implement `Eq`/`Ord` instead. `<=>`
-is not an operator: a `CustomOperator<"<=>", …>` impl is an error whose help shows
+is not an operator: a `BinaryOperator<"<=>", …>` impl is an error whose help shows
 the `Eq`/`Ord` impls that replace it.
 
 **Comparisons.** As rustc's `PartialEq`/`PartialOrd`, each comparison is a

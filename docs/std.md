@@ -29,9 +29,10 @@ the compiler.
 Every standard operator is a named `core::ops` trait (`impl Add<Rhs, Out>
 for T` with `fn add`; `Sub`, `Mul`, `Div`, `Rem` (`%`), `Shl`, `Shr`, `And`,
 `Or`, `Not`, `Neg`),
-and a user operator is `CustomOperator<"symbol", Rhs, Out>` with `fn apply`,
-binding its precedence inside its impl (`attr precedence = N;`), discovered
-before expression parsing.
+and a user operator is `BinaryOperator<"symbol", Rhs, Out>` (infix) or
+`UnaryOperator<"symbol", Out>` (prefix) with `fn apply`, binding its
+precedence inside its impl (`attr precedence = N;`), discovered before
+expression parsing.
 
 Design stance (see the spec's "type kernel"): the compiler provides exactly
 three base types — `integer`, `real`, and `Char` (a non-numeric character
@@ -50,7 +51,7 @@ is a documented shim, and the declaration here is canonical.
 | ------------- | -------------------------------- | -------- |
 | `core::prelude` | (implicit `std.standard`)        | always loaded, built in: `Bool`, `Boolean`, `Range`, indexing, `Resolve`, `Eq`, `Ord`, `Ordering`, `Default`, `From`, `precedence`, the built-in macros |
 | `core::primitive` | std.standard `boolean`            | `Bool` |
-| `core::ops`   | (operators are VHDL functions)     | `Add`, `Sub`, `Mul`, `Div`, `Rem`, `Shl`, `Shr`, `And`, `Or`, `Not`, `Neg`, `CustomOperator`, `Prefix`, `Suffix`, `Index`, `IndexAssign`, `Range`, `Boolean`, `Resolve`, `LogicEncoding` |
+| `core::ops`   | (operators are VHDL functions)     | `Add`, `Sub`, `Mul`, `Div`, `Rem`, `Shl`, `Shr`, `And`, `Or`, `Not`, `Neg`, `BinaryOperator`, `UnaryOperator`, `Prefix`, `Suffix`, `Index`, `IndexAssign`, `Range`, `Boolean`, `Resolve`, `LogicEncoding` |
 | `core::cmp`   |                                    | `Eq`, `Ord` (the comparisons, returning `Bool`), `Ordering` |
 | `core::convert` |                                  | `From` |
 | `core::default` |                                  | `Default` |
