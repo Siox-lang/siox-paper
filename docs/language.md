@@ -57,6 +57,14 @@ precise reference.
   array yet omitted by a generate condition; referencing one of its ports is
   `E-P022` (“instance was not elaborated”), while leaving that slot unused is
   legal.
+- **Generate-scope signals.** A `let` in a generate body is a signal of that
+  scope, as a signal declared in a VHDL `generate` block: in a `for`, one per
+  iteration (`r` in the body is that iteration's element), and in an `if`, one
+  signal. A labelled generate names them through its label, as a scoped block
+  does: `stages: for k in 0..2 { let r: unsigned[8]; .. }` declares
+  `stages.r[0]` to `stages.r[2]`, and nested loops nest the index
+  (`rows.cols.cell[i][j]`). A signal in a generate `for` cannot have an
+  initializer yet, since each element would need its own.
 - **Generate labels.** A structural `for` or `if` may carry a VHDL-style label,
   which makes it a scope in the elaborated hierarchy. `stages: for k in 0..2
   { let s: Stage = { .. }; }` has one child per iteration, keyed by the loop
