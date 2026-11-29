@@ -64,7 +64,10 @@ precise reference.
   does: `stages: for k in 0..2 { let r: unsigned[8]; .. }` declares
   `stages.r[0]` to `stages.r[2]`, and nested loops nest the index
   (`rows.cols.cell[i][j]`). A signal in a generate `for` cannot have an
-  initializer yet, since each element would need its own.
+  initializer yet, since each element would need its own. The signals are
+  private to the generate, as a scoped block's members are (`E-P024` from
+  outside); an unlabelled generate names them in the implementation's
+  namespace, so two declaring the same name collide (`E-P002`).
 - **Generate labels.** A structural `for` or `if` may carry a VHDL-style label,
   which makes it a scope in the elaborated hierarchy. `stages: for k in 0..2
   { let s: Stage = { .. }; }` has one child per iteration, keyed by the loop
@@ -1406,22 +1409,22 @@ A `{ … }` block at implementation scope groups signals, instances, processes,
 concurrent statements and nested blocks under a scope of its own; a label is
 optional. A member is visible in its block and the blocks nested in it; names
 from enclosing scopes are visible inside, and a member may not repeat one
-(`E-P002`). `pub let` exports a member one level: through the label for a
-labelled block (`counter.wrapped`), by its bare name for an unlabelled one.
-Naming a private member from outside is `E-P001` (bare) or `E-P024` (through
-the label); `pub let` at the implementation root is redundant and an error;
-functions, constants and mode fields stay at the root.
+(`E-P002`). Every member is private to its block, as a process's locals are
+to the process: naming one from outside is `E-P001` (bare) or `E-P024`
+(through the label). A value used outside is declared in the enclosing scope
+and driven from inside. `pub let` is an error everywhere in an
+implementation. Functions, constants and mode fields stay at the root.
 
 ```siox
 impl Cpu {
+    let wrapped: Bit = '0';              // shared: declared outside
     counter: {
         let n: unsigned[8] = 0;          // a register, private to the block
-        pub let wrapped: Bit = '0';
         step: process {
             if clk.rising() { n = n + 1; wrapped = if n == 255 { '1' } else { '0' }; }
         }
     }
-    overflow = counter.wrapped;
+    overflow = wrapped;
 }
 ```
 
