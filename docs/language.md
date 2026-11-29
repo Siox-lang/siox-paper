@@ -57,17 +57,24 @@ precise reference.
   array yet omitted by a generate condition; referencing one of its ports is
   `E-P022` (“instance was not elaborated”), while leaving that slot unused is
   legal.
-- **Generate-scope signals.** A `let` in a generate body is a signal of that
-  scope, as a signal declared in a VHDL `generate` block: in a `for`, one per
-  iteration (`r` in the body is that iteration's element), and in an `if`, one
-  signal. A labelled generate names them through its label, as a scoped block
-  does: `stages: for k in 0..2 { let r: unsigned[8]; .. }` declares
-  `stages.r[0]` to `stages.r[2]`, and nested loops nest the index
-  (`rows.cols.cell[i][j]`). A signal in a generate `for` cannot have an
-  initializer yet, since each element would need its own. The signals are
-  private to the generate, as a scoped block's members are (`E-P024` from
-  outside); an unlabelled generate names them in the implementation's
-  namespace, so two declaring the same name collide (`E-P002`).
+- **Generate-scope signals.** A `let` in a generate body that a process of
+  the body uses is a signal of that scope, as a signal declared in a VHDL
+  `generate` block, named the way the generate's instances are. A labelled
+  generate is a scope, and a labelled loop one scope per iteration: in
+  `stages: for k in 0..2 { let r: unsigned[8]; .. }` each iteration has its
+  own `r`, named `stages[0].r` to `stages[2].r` beside the iteration's
+  instances (`stages[0].s`), and labelled generates nest
+  (`rows[0].cols[1].cell`). An unlabelled loop opens no scope, so its index
+  goes on the signal (`r[0]`), as its instances are numbered (`s_0`). A
+  signal that is itself an array keeps its own index after the scope's
+  (`stages[0].w[1]`). Every iteration's signal has one type, which may not
+  name a loop variable, and only a signal of an unlabelled generate `if` may
+  have an initializer. The branches of a generate `if` may each declare the
+  same signal with one type; a branch that is not built leaves its signals
+  undriven without a warning. The signals are private to the generate, as a
+  scoped block's members are (`E-P024` from outside); an unlabelled
+  generate names them in the implementation's namespace, so two declaring
+  the same name collide (`E-P002`).
 - **Generate labels.** A structural `for` or `if` may carry a VHDL-style label,
   which makes it a scope in the elaborated hierarchy. `stages: for k in 0..2
   { let s: Stage = { .. }; }` has one child per iteration, keyed by the loop
