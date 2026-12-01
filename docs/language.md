@@ -414,10 +414,13 @@ combinational strobes, active only while it is called; when it is not called,
 every signal it writes falls back to its default. The result comes back in the
 same cycle. An element of an instance array is called the same way:
 `cells[1].get()` calls that element, and `cells[sel].get()` strobes the element
-`sel` selects and reads its result. A method has one call site per instance (a
-call in a loop counts as several, and a runtime-index call is the call site of
-every element), is called on a direct child only, and cannot yet be called
-from a testbench; a function cannot return an entity. An entity may also expose a
+`sel` selects and reads its result. In hardware a method has one call site per
+instance (a call in a loop counts as several, and a runtime-index call is the
+call site of every element) and is called on a direct child only; a function
+cannot return an entity. A testbench process calls in sequence, any number of
+times: a call strobes the child until the process next waits, and drops when
+that wait ends (`fifo.push(v); await clk.rising();` pushes once), and a
+result is read once the call has settled. An entity may also expose a
 public **associated function**, `pub static fn`, called as
 `Entity::function(...)`. It has no instance scope,
 cannot access ports or implementation state, and lowers like any other
