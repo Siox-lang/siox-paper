@@ -58,7 +58,7 @@ is a documented shim, and the declaration here is canonical.
 | `core::macros` | `assert ... severity`             | `assert!`, `warn!`, `print!`, `format!`, `write!`, `error!`, `Severity` |
 | `core::fmt`   | `'image`, `to_string`              | `Display`, `Formatter`: how a type prints (re-exported by `std::fmt` and both preludes) |
 | `core::attrs` | (attributes; VHDL has none)        | `precedence`, `lang`: the attributes the compiler reads |
-| `std::prelude`| (implicit `std.standard`)          | auto-loaded `Bit`/`Logic`, `unsigned`/`signed`/`sext`, `time`/`frequency`, `String` |
+| `std::prelude`| (implicit `std.standard`)          | auto-loaded `Bit`/`Logic`, `unsigned`/`signed`/`sext`, `time`/`frequency`, `String`, `Vec` |
 | `std::alloc`  | `line`, access types (textio)      | growable testbench storage, as Rust's `alloc` crate: `vec`, `string`, `collections` |
 | `std::vec`, `std::string`, `std::collections` | | re-export `std::alloc`'s modules, as Rust's std does |
 | `std::primitive`, `std::cmp`, `std::convert`, `std::default` | | re-export the `core` modules of the same name |
@@ -559,8 +559,7 @@ as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
 | `LinkedList<T>` | `collections::LinkedList` | | over a `VecDeque`: Rust's list API |
 
 ```siox
-use std::collections::{BTreeMap, VecDeque};
-use std::vec::Vec;          // `String` is in the prelude; `Vec` is not (yet)
+use std::collections::{BTreeMap, VecDeque};   // `Vec` and `String` are in the prelude
 
 let names: Vec<String>;
 names.push("alu");

@@ -2301,8 +2301,9 @@ s: Char[5] in,                                             // a sized use: Char[
 ```
 
 A sized index fills an unconstrained array's range. Empty brackets on one
-nest instead: `integer[][]` is an array of `integer[]`. In a testbench these
-are runtime arrays of runtime arrays.
+nest instead: `integer[][]` is an array of `integer[]`. An unconstrained
+array never grows: growth and a run-time length belong to `Vec<T>`, so
+`push` onto a `T[]` is an error pointing at it.
 
 Using an unconstrained array where a concrete size is needed (a port, a
 signal) without supplying one is an error. A **text literal supplies the
@@ -3779,20 +3780,22 @@ uses the ordinary `unsigned[16](integer)` construction. One numeric element
 consumes `ceil(width / 8)` file bytes. A destination may be one requested value
 or a fixed array of it; short input zero-fills, and oversized, missing, or
 invalid input fails the owning compile or test phase. In a `#[test]`,
-`read<T[]>` instead sizes a runtime array (`T[]`) to the file: as many
-elements as it holds, a trailing partial element being an error. Its elements
-are writable (`xs[i] = v`), and like any array it is a value: assigning it
-copies. `let xs: T[] = [a, b, c];` takes the literal's length. An element
-may be a fixed array (`unsigned[8][2][]`): its packed bits, inner index 0
-lowest, and `xs[i][j] = v` updates the element. `xs.push(v)` appends, as a
-Rust `Vec` does; an unset `T[]`, or `[]`, is empty. An array of a character
-enum (`read<Logic[]>`, `read<Bit[]>`) reads a text file instead, one symbol per
-element with whitespace skipped, as VHDL textio reads a `std_logic_vector`;
-X/Z values survive element writes and pushes. Runtime arrays nest
-(`integer[][]`): `rows[i][j] = v` and `rows[i].push(v)` act on
-the inner array in place, and assigning or pushing an array copies every
-level. A fixed array or string becomes a runtime one where one is expected
-(`xs = [7, 8, 9]`, `names.push("de")`).
+`read<Vec<T>>` instead reads the whole file into a `Vec<T>` (std's growable
+vector, in the prelude): as many elements as it holds, a trailing partial
+element being an error. `read<T[]>` is an error, since a `T[]` takes its
+length from its value. A `Vec`'s elements are writable (`xs[i] = v`), and
+like any array it is a value: assigning it copies. An element may be a fixed
+array (`Vec<unsigned[8][2]>`): its packed bits, inner index 0 lowest, and
+`xs[i][j] = v` updates the element. `xs.push(v)` appends, as a Rust `Vec`
+does; an unset `Vec`, or `[]`, is empty. A `Vec` of a character enum
+(`read<Vec<Logic>>`, `read<Vec<Bit>>`) reads a text file instead, one symbol
+per element with whitespace skipped, as VHDL textio reads a
+`std_logic_vector`; X/Z values survive element writes and pushes. Vectors
+nest (`Vec<Vec<integer>>`): `rows[i][j] = v` and `rows[i].push(v)` act on
+the inner vector in place, and assigning or pushing one copies every level.
+A fixed array or text becomes a `Vec` where one is expected
+(`xs = [7, 8, 9]`, `names.push("de")`), and a `Vec<T>` copies into a
+`T[N]`, its length checked when the copy runs.
 
 Testbench `let`s run in **statement order**; a name not connected to a DUT
 port is a plain local. `for` binds its loop variable, read-only: each
