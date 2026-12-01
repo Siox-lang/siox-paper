@@ -1438,7 +1438,10 @@ impl Cpu {
 A labelled block is a hierarchy scope: its members are `counter.n` in the IR,
 waveforms and the debugger, and nested labels compose. An unlabelled block
 adds no level, so two of them declaring the same name collide (`E-P002`).
-Blocks add no semantics; a block inside a generate loop is not supported yet.
+Blocks add no semantics. Inside a generate body a block is a scope of each
+iteration: `stages: for k in 0..1 { acc: { let n: .. } }` declares
+`stages[0].acc.n` and `stages[1].acc.n`, and an unlabelled one's members join
+the iteration's scope, private to the block.
 
 ---
 
