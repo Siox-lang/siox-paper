@@ -550,8 +550,8 @@ as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
 
 | type | Rust | SystemVerilog | methods |
 | ---- | ---- | ------------- | ------- |
-| `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `swap_remove`, `truncate`, `extend`, `contains`, `first`, `last`, `len`, `is_empty`, `clear`, `==`; `v[i]`, `v'length`, `for x in v` |
-| `String` | `alloc::string::String` | `string` | `push`, `push_str`, `len`, `is_empty`, `clear`; `s[i]` (a `Char`), `==` with `String` or `Char[N]`, `{}` |
+| `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `swap_remove`, `truncate`, `extend`, `first`, `last`, `len`, `is_empty`, `clear`, `reverse`, `join`, `to_vec`; with `T: Eq<T>` `contains`, `dedup`, `==`; with `T: Ord<T>` `sort` (stable); `v[i]`, `v'length`, `for x in v` |
+| `String` | `alloc::string::String` | `string` | `push`, `push_str`, `len`, `is_empty`, `clear`, `contains`, `starts_with`, `ends_with`, `trim`, `to_uppercase`/`to_lowercase` (ASCII), `replace`, `split` (a `Vec<String>`), `repeat`; `s[i]` (a `Char`), `s[a..b]` (a `String`), `==` with `String` or `Char[N]`, `{}`, `for c in s` |
 | `VecDeque<T>` | `collections::VecDeque` | queue `T q[$]` | `push_back`, `push_front`, `pop_front`, `pop_back`, `front`, `back`, `get`, `len`, `is_empty`, `clear` |
 | `BTreeMap<K, V>` | `collections::BTreeMap` | associative array | `insert`, `get`, `contains_key`, `remove`, `keys`, `values`, `len`, `is_empty`, `clear` |
 | `BTreeSet<T>` | `collections::BTreeSet` | | `insert`, `remove` (both report a change), `contains`, `first`, `last`, `to_vec`, `len`, `is_empty`, `clear` |

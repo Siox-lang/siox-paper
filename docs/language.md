@@ -2049,6 +2049,10 @@ impl Source<T> for Stream<T> StreamSource {
 
 No `virtual`, no vtables, no dynamic dispatch in Phase 1.
 
+A method declared in a bounded impl (`impl<T: Ord<T>> Vec<T> { fn sort() }`)
+exists only where the bound holds: `names.sort()` on a `Vec<String>`, whose
+elements have no order, is an error naming the bound, as in Rust.
+
 A **blanket impl**, whose target is its own type parameter, implements a
 trait for every type, as in Rust. A type's own method of the same name wins:
 
