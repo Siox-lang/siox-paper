@@ -571,7 +571,9 @@ let next: integer = queue.pop_front();
 ```
 
 - **Text.** A `Char[N]` or literal assigns into a `String`, never the reverse.
-  `format!("..", args)` is the text `print!` would write, as a `String`.
+  `format!("..", args)` is the text `print!` would write, as a `String`, and
+  so is `x.to_string()` (std's `ToString`, a blanket impl: every value has
+  it, a `Display` impl decides how a struct reads).
 - **Ordered maps.** `BTreeMap` and `BTreeSet` keep their keys in order, so
   iteration reproduces run to run. Keys need `Ord`.
 - **Results that are `Option` in Rust** (`pop`, `get`, `peek`, `first`) return

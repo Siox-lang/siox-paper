@@ -2049,6 +2049,15 @@ impl Source<T> for Stream<T> StreamSource {
 
 No `virtual`, no vtables, no dynamic dispatch in Phase 1.
 
+A **blanket impl**, whose target is its own type parameter, implements a
+trait for every type, as in Rust. A type's own method of the same name wins:
+
+```siox
+impl<T> ToString for T {           // std: every value has `to_string()`
+    fn to_string() -> String { return format!("{}", self); }
+}
+```
+
 Indexing has two standard compile-time contracts. Built-in packed vectors and
 arrays use intrinsic lowering; other types fall back to these traits:
 
