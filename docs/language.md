@@ -2312,7 +2312,10 @@ s: Char[5] in,                                             // a sized use: Char[
 A sized index fills an unconstrained array's range. Empty brackets on one
 nest instead: `integer[][]` is an array of `integer[]`. An unconstrained
 array never grows: growth and a run-time length belong to `Vec<T>`, so
-`push` onto a `T[]` is an error pointing at it.
+`push` onto a `T[]` is an error pointing at it. A local `T[]` takes its
+length from its value at every level (`let rows: integer[][] = [[1, 2],
+[3, 4]];` is an `integer[2][2]`, and a ragged literal is an error); one with
+no value (`let xs: integer[];`) is an error.
 
 Using an unconstrained array where a concrete size is needed (a port, a
 signal) without supplying one is an error. A **text literal supplies the
