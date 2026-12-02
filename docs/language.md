@@ -1150,7 +1150,38 @@ enum State {
 }
 ```
 
-Phase 1 should avoid Rust-style payload enums. Keep enums simple.
+**Sum types.** A variant may carry data, by position or by name, as Rust's
+(the payload-enums proposal). Such an enum is a *sum type*: its variants are
+names only, with no character variants and no explicit discriminants, and it
+may take type parameters.
+
+```siox
+enum Command {
+    Idle,
+    Write { addr: unsigned[16], data: unsigned[32] },
+    Read(unsigned[16]),
+}
+let c: Command = Command::Write { .addr = 0x10, .data = word };
+let r: Command = Command::Read(7);
+
+match c {
+    Command::Idle => ready = '1',
+    Command::Write { addr, data } => { memory[addr] = data; }
+    Command::Read(addr) => q = memory[addr],
+}
+```
+
+A variant pattern binds its fields' names for that arm (`Command::Read(addr)`,
+`Command::Write { addr, .. }`); `_` skips one. A nested pattern in a field
+(`Some(0..15)`) is not supported yet. Every variant must be covered, or `_`
+present. A sum type is a tag (the variant) and each variant's fields: in
+hardware a kind field and the data beside it, for now one place per variant's
+field rather than one shared region. It prints as that tag and its fields.
+
+core has `Option<T>` (`Some(T)`, `None`) and `Result<T, E>` (`Ok(T)`,
+`Err(E)`), in the prelude with their variants bare, and `is_some`/`is_none`,
+`is_ok`/`is_err`, `unwrap_or` and `unwrap` (which stops the test on
+`None`/`Err`).
 
 ---
 
