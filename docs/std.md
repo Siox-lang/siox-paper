@@ -550,7 +550,7 @@ as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
 
 | type | Rust | SystemVerilog | methods |
 | ---- | ---- | ------------- | ------- |
-| `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `truncate`, `last`, `len`, `is_empty`, `clear`; `v[i]`, `v'length`, `for x in v` |
+| `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `swap_remove`, `truncate`, `extend`, `contains`, `first`, `last`, `len`, `is_empty`, `clear`, `==`; `v[i]`, `v'length`, `for x in v` |
 | `String` | `alloc::string::String` | `string` | `push`, `push_str`, `len`, `is_empty`, `clear`; `s[i]` (a `Char`), `==` with `String` or `Char[N]`, `{}` |
 | `VecDeque<T>` | `collections::VecDeque` | queue `T q[$]` | `push_back`, `push_front`, `pop_front`, `pop_back`, `front`, `back`, `get`, `len`, `is_empty`, `clear` |
 | `BTreeMap<K, V>` | `collections::BTreeMap` | associative array | `insert`, `get`, `contains_key`, `remove`, `keys`, `values`, `len`, `is_empty`, `clear` |
