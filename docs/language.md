@@ -1172,8 +1172,8 @@ match c {
 ```
 
 A variant pattern binds its fields' names for that arm (`Command::Read(addr)`,
-`Command::Write { addr, .. }`); `_` skips one. A nested pattern in a field
-(`Some(0..15)`) is not supported yet. Every variant must be covered, or `_`
+`Command::Write { addr, .. }`); `_` skips one, and a field takes any pattern
+(`Some(0..15)`, `Command::Write { addr: 0x10, data }`), arms tried in order. Every variant must be covered, or `_`
 present. A sum type is a tag (the variant) and each variant's fields: in
 hardware a kind field and the data beside it, for now one place per variant's
 field rather than one shared region. It prints as Rust's `Debug` writes it:
