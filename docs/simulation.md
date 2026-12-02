@@ -45,7 +45,7 @@ stops after producing the executable; running and filtering it are separate
 operations.
 
 Signal values cross the runtime ABI in low-word-first 64-bit words, so values
-such as `unsigned[128]` retain their per-type width. LLVM is the permanent
+such as `unsigned<128>` retain their per-type width. LLVM is the permanent
 backend, so building `sioxc` needs LLVM 23.1. Emitting a native test executable
 also needs Clang 23 and zlib: Clang links the LLVM design object with the fixed
 runtime and FST objects that were precompiled and embedded with `sioxc`. If
@@ -108,7 +108,7 @@ Scalar and vector logic follow IEEE 1076-2019 `std_logic_1164` and
 the compiler. `Logic` is the nine-value `std_ulogic` domain (`'U'`, `'X'`,
 `'0'`, `'1'`, `'Z'`, `'W'`, `'L'`, `'H'`, `'-'`).
 
-An array-derived Logic family such as `unsigned[N]` is carried in two planes:
+An array-derived Logic family such as `unsigned<N>` is carried in two planes:
 
 ```mermaid
 flowchart LR
@@ -210,7 +210,7 @@ format constraint. Zero elapsed time is not an error when signals are present.
 
 **How siox values appear:**
 
-- **Buses** (`unsigned[8]`, `signed[16]`) are binary vectors.
+- **Buses** (`unsigned<8>`, `signed<16>`) are binary vectors.
 - **Nine-value `Logic`** retains the IEEE discriminant internally. Waveforms map
   high-impedance states to `z`, unknown-like metavalues to `x`, and ordinary
   binary elements to `0`/`1`; `Bit` remains two-value.

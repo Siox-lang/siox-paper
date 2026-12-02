@@ -629,7 +629,7 @@ impl Operator<"nand", Logic, Logic> for Logic {
 impl CounterTest {
     attr test for CounterTest = true;
     attr keep for acc = true;      // named -> that declaration
-    let acc: unsigned[8] = 0;
+    let acc: unsigned<8> = 0;
 }
 ```
 

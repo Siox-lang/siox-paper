@@ -597,13 +597,13 @@ No discarded field becomes a dependency, and source inspection bytes never
 become executable operands. Storage is allocated at the caller's entry, once
 per static call site rather than once per runtime loop iteration.
 Actual `finish` coverage includes 24-byte integer/real structs, 19-byte
-unsigned[81]/real structs and 43-byte nested signed[81]/real/descending-array
+unsigned<81>/real structs and 43-byte nested signed<81>/real/descending-array
 values, with negative fields and opposite signed zeros. Shared-body unit tests
 also check the void/sret signatures and canonical i192/i145 results without
 an extra execution wrapper.
 Small memory-class coverage includes both a 12-byte Char-before-real struct and
-a nested 12-byte Char/real wrapper, plus 9-byte unsigned[8]/real and normalized
-unsigned[3]/real structs. The latter retains an exact i67 execution payload
+a nested 12-byte Char/real wrapper, plus 9-byte unsigned<8>/real and normalized
+unsigned<3>/real structs. The latter retains an exact i67 execution payload
 beside its 9-byte source prefix. Native GDB `finish` also checks the reversed
 Char/real layout, a real/Char[2] array tail and adjacent byte fields that share
 one return slot, including negative real values and signed zero.
@@ -1245,7 +1245,7 @@ retarget standard-library expressions.
 LLVM represents each value at its own semantic bit width. The ABI exchanges
 wider values as low-word-first machine-word chunks, with the required word
 count derived from that type. There is no global maximum word count:
-`unsigned[128]` uses two 64-bit ABI words and `unsigned[512]` uses eight,
+`unsigned<128>` uses two 64-bit ABI words and `unsigned<512>` uses eight,
 without widening unrelated values. Native state also keeps the exact semantic
 width (`i65` stays `i65`; it is not rounded to `i128`).
 

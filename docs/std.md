@@ -63,7 +63,7 @@ is a documented shim, and the declaration here is canonical.
 | `std::vec`, `std::string`, `std::collections` | | re-export `std::alloc`'s modules, as Rust's std does |
 | `std::primitive`, `std::cmp`, `std::convert`, `std::default` | | re-export the `core` modules of the same name |
 | `std::logic`  | std.standard + ieee.std_logic_1164 | `Bit`, `ULogic`, `Logic` and their operators; resolution and logic tables |
-| `std::bits`   | ieee.numeric_std                 | `unsigned[N]` / `signed[N]` operators as `Add`/`Sub`/… impls, `Eq`/`Ord` (signed compares signed) |
+| `std::bits`   | ieee.numeric_std                 | `unsigned<N>` / `signed<N>` operators as `Add`/`Sub`/… impls, `Eq`/`Ord` (signed compares signed) |
 | `std::ops`    | (operators are functions in VHDL packages) | re-exports `core::ops` |
 | `std::math`   | ieee.math_complex                | `Complex` over `real`, `+`/`-` impls, the `i` suffix |
 | `std::mem`    | (VHDL procedures with `inout`)     | `swap`, `replace`: move values between a testbench's places |
@@ -116,13 +116,13 @@ detection is applied to it — `clk.rising()` / `clk.falling()` (the
 
 ## `std::bits`
 
-`unsigned[N]` (VHDL `unsigned`) and `signed[N]` (`signed`) are *derived* Logic
+`unsigned<N>` (VHDL `unsigned`) and `signed<N>` (`signed`) are *derived* Logic
 vectors with numeric interpretation, and accept `integer` on assignment
-(`let x: unsigned[8] = 42;`). Only the kernel types (`integer`/`real`) have
+(`let x: unsigned<8> = 42;`). Only the kernel types (`integer`/`real`) have
 built-in operators; unsigned/signed get theirs **here** as `Add`/`Sub`/… impls:
 `"+"`/`"-"`/`"*"`/`"/"`/`"<<"`/`">>"` over the kernel word operators (wrap at
 the stored width), and `signed` gets a **sign-aware `impl Ord<signed> for signed`** — signed
-comparison is library source, not compiler code (`-1 < 1` on signed[8], while
+comparison is library source, not compiler code (`-1 < 1` on signed<8>, while
 unsigned compares unsigned); `std::math`'s `abs`/`rem`/`mod` work on both. Inside an operator impl, operands read as kernel
 words and `self'length` gives the operand's bit width. Remaining kernel
 territory: slices (`x[7..4]`), concatenation (`{hi, lo}`), widths, and
@@ -131,12 +131,12 @@ Radix bit-string literals `x"AB"` / `o"17"` are sized `unsigned` constants,
 declared by `impl Prefix<"x", _> for unsigned` in `std::bits` (spec 3.24); a plain string
 `"0101"` covers the binary case with no prefix. A file that never imports
 `std::bits` falls back to kernel word semantics.
-`unsigned(v)` / `signed(v)` (or `unsigned[N](v)`) of a `Logic[N]` is VHDL's
+`unsigned(v)` / `signed(v)` (or `unsigned<N>(v)`) of a `Logic[N]` is VHDL's
 `unsigned(slv)`: `impl From<Logic[]> for unsigned` copies the elements in
 order, the leftmost most significant whatever the range direction, and keeps
 metavalues.
 
-`signed[N](integer_value)` uses `From<integer> for signed`; widening a signed
+`signed<N>(integer_value)` uses `From<integer> for signed`; widening a signed
 vector uses `From<signed> for signed`, and widening an unsigned vector uses
 `From<unsigned> for signed`. These std bodies retain bits past one kernel
 word instead of round-tripping through `integer`. Signed resizing copies the
@@ -229,7 +229,7 @@ emitted as LLVM's own intrinsics, as nvc builds in `ieee.math_real`:
 | `cmp(a, b)` | an `Ordering`: `Less`, `Equal` or `Greater` (Rust's `Ord::cmp`); unordered values, such as a NaN, compare `Equal` |
 | `sqrt(x)` | the square root of a `real`, `float`, `ufixed` or `sfixed` (trait `Sqrt`) |
 | `sin`, `cos`, `exp`, `log`, `pow`, `floor`, `ceil`, `round` | on `real`, built in |
-| `core::intrinsics::to_bits(x)` | a `real`'s IEEE-754 bit pattern as a `natural` (rustc's `f64::to_bits`); `unsigned[64](x)` converts the number instead |
+| `core::intrinsics::to_bits(x)` | a `real`'s IEEE-754 bit pattern as a `natural` (rustc's `f64::to_bits`); `unsigned<64>(x)` converts the number instead |
 | `PI`, `E` | `real` constants |
 
 `abs`, `min`, `max`, `clamp`, `cmp`, `rem` and `mod` are generic over the numeric types —

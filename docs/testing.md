@@ -15,7 +15,7 @@ entity CounterTest {}
 impl CounterTest {
     let clk: Bit = '0';
     let rst: Logic = '1';
-    let count: unsigned[8];
+    let count: unsigned<8>;
     let dut: Counter = { .clk = clk, .rst = rst, .count = count };
 
     clock: process {
@@ -440,7 +440,7 @@ Its declaration-owned formal checks cover integer/real suffixes, integer
 conversion inputs, signed constrained/generic parameters and a custom packed
 operator's `Self` rhs, checking both types and actual values. Operator formals
 use contextual widths, not the minimum width of a literal's executable node.
-GDB can canonicalize `unsigned[N]` to `unsigned int [N]` under the current C++
+GDB can canonicalize `unsigned<N>` to `unsigned int [N]` under the current C++
 debug language; the regression also checks the integer type code and byte size
 so a similarly spelled array cannot pass as the packed scalar.
 The same fixture checks a custom enum Resolve's receiver, rhs and return type
@@ -492,10 +492,10 @@ A ninth regression checks the actual native GDB `finish` return value for
 complete small SysV real/integer aggregates in both field orders, a nested
 struct, a two-real array with distinct values and a one-real wrapper. It also
 checks both 12-byte Char/real field orders, nested member alignment, a real/Char[2]
-tail, 9-byte unsigned[8]/real and normalized unsigned[3]/real structs, and a
+tail, 9-byte unsigned<8>/real and normalized unsigned<3>/real structs, and a
 real/two-byte-field struct whose integer fields must share one register slot.
-Sub-byte coverage includes unsigned[3]/signed[3] pairs, real tails, nested
-structs and three-element unsigned[3] arrays containing nested arithmetic calls.
+Sub-byte coverage includes unsigned<3>/signed<3> pairs, real tails, nested
+structs and three-element unsigned<3> arrays containing nested arithmetic calls.
 The array consumer visits elements in opposite orders on its selected branches.
 It runs
 with both inline hint settings and both packing modes, comparing ordinary/debug
@@ -515,10 +515,10 @@ canonical payloads instead of consuming normalized inspection bytes.
 Sub-byte units additionally check i16 and mixed double/i16 register signatures
 with exact canonical i6/i70 caller results and LLVM module verification.
 A tenth regression checks actual GDB `finish` for memory-class SysV source
-returns: a 24-byte integer/real struct, a normalized 19-byte unsigned[81]/real
-struct, and a 43-byte nested signed[81]/real struct with a descending real array.
+returns: a 24-byte integer/real struct, a normalized 19-byte unsigned<81>/real
+struct, and a 43-byte nested signed<81>/real struct with a descending real array.
 The same fixture also checks a generic identity over a 31-byte struct with a
-3-bit tag, real and descending signed[81] array. Concrete formal/result types,
+3-bit tag, real and descending signed<81> array. Concrete formal/result types,
 all memory-return fields, changing inputs and signed zero are checked directly
 in GDB. Procedural generic real identities check actual native history values
 for positive/negative inputs and negative zero. Both hints and packing modes
@@ -652,7 +652,7 @@ not the source struct's 192 bits, and rejects independent uses and overlapping
 projections. The existing independently selected regression remains separate:
 its guarded fields cannot justify eager joint grouping.
 
-The mixed-partial regression returns a descending `signed[81][2..1]` array,
+The mixed-partial regression returns a descending `signed<81>[2..1]` array,
 an unused middle `abort()` field and a real value through generic nested calls.
 Its comparison consumers retain three independent source fragments. GDB checks
 the full 38-byte declared `Mixed` type and each actual array/real fragment over

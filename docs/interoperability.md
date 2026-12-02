@@ -71,7 +71,7 @@ registers by eightbyte class (INTEGER or SSE) and larger ones through a hidden
 `sret` buffer; on AArch64, a homogeneous aggregate of up to four doubles or
 floats comes back in vector registers, up to 16 bytes in x0/x1, and larger
 ones through `sret`. Another host reports that it has no rule. An
-`unsigned[128]` result is a C `unsigned __int128`.
+`unsigned<128>` result is a C `unsigned __int128`.
 
 A C pointer that siox only holds, such as a `FILE *` or a C model's context,
 is a `std::ffi::Handle`. It crosses as the pointer itself, by value; siox can
@@ -324,7 +324,7 @@ Testbenches can read fixtures from disk with `read<T>` and `exists` (in
 and its data travel together:
 
 ```siox
-let rom: unsigned[16][256] = read<unsigned[16]>("rom.bin");
+let rom: unsigned<16>[256] = read<unsigned<16>>("rom.bin");
 let raw: integer = read<integer>("word.bin");
 let banner: String = read<String>("banner.txt");
 ```
@@ -359,7 +359,7 @@ A testbench can also read a file of unknown length into a **runtime-sized
 array**, `T[]`, for `integer` or a packed numeric of any width:
 
 ```siox
-let samples: unsigned[16][] = read<unsigned[16][]>("stimulus.bin");
+let samples: unsigned<16>[] = read<unsigned<16>[]>("stimulus.bin");
 for sample in samples { din = sample; await 10ns; }
 assert!(samples'length > 0, "stimulus present");
 ```

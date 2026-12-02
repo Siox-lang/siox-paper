@@ -61,7 +61,7 @@ precise reference.
   the body uses is a signal of that scope, as a signal declared in a VHDL
   `generate` block, named the way the generate's instances are. A labelled
   generate is a scope, and a labelled loop one scope per iteration: in
-  `stages: for k in 0..2 { let r: unsigned[8]; .. }` each iteration has its
+  `stages: for k in 0..2 { let r: unsigned<8>; .. }` each iteration has its
   own `r`, named `stages[0].r` to `stages[2].r` beside the iteration's
   instances (`stages[0].s`), and labelled generates nest
   (`rows[0].cols[1].cell`). An unlabelled loop opens no scope, so its index
@@ -128,7 +128,7 @@ precise reference.
   scalar — so an enum array is written `{'a', 'b'}`, not `"ab"`. Bit vectors use
   a plain string `"0101"` (logic values by context) or a radix prefix `o"17"` /
   `x"AB"`.
-- **Numeric vectors.** `unsigned[N]` / `signed[N]` are library types built on `Logic`
+- **Numeric vectors.** `unsigned<N>` / `signed<N>` are library types built on `Logic`
   vectors; signedness lives in the operator impls (signed's arithmetic shift,
   signed division and comparison), not in a type flag.
 - **Bit operations.** Slices (`a[7..4]`, direction-aware), concatenation
@@ -140,7 +140,7 @@ precise reference.
 ### Types and generics
 
 - Generics with trait bounds, `where` clauses, and recursive type arguments
-  such as `Outer<Box<unsigned[8]>>`.
+  such as `Outer<Box<unsigned<8>>>`.
 - **One operator trait** — `impl Add<In, Out> for T`; comparisons
   are the `Eq`/`Ord` traits, whose methods return `Bool`.
 - **Methods** — `recv.method(args)` on a value's inherent or trait impl
@@ -274,8 +274,8 @@ declaration form for signals, locals, and instances alike; an instance's
 connections are a name-less block that takes its type from the annotation:
 
 ```siox
-let count: unsigned[8];                    // signal
-let value: unsigned[8] = 0;                // signal with reset value
+let count: unsigned<8>;                    // signal
+let value: unsigned<8> = 0;                // signal with reset value
 let dut: Counter<W = 8> = { clk, rst, count };      // instance
 let dut: Counter<W = 8>;               // instance, ports wired after
 ```
@@ -320,7 +320,7 @@ entity Counter<W: integer> {
     rst: Logic in,
     en: Bit in,
 
-    count: unsigned[W] out
+    count: unsigned<W> out
 }
 ```
 
@@ -329,10 +329,10 @@ Invalid:
 ```siox
 entity Counter {
     const W: integer,      // invalid in entity body
-    let value: unsigned[8],  // invalid in entity body
+    let value: unsigned<8>,  // invalid in entity body
 
     clk: Bit in,
-    count: unsigned[W] out
+    count: unsigned<W> out
 }
 ```
 
@@ -375,13 +375,13 @@ marked `pub`, and cannot use a struct literal when any field is private:
 
 ```siox
 pub struct Counter {
-    value: unsigned[32],
-    pub maximum: unsigned[32]
+    value: unsigned<32>,
+    pub maximum: unsigned<32>
 }
 
 impl Counter {
     fn reset() { self.value = 0; }          // private to Counter impls
-    pub fn limit() -> unsigned[32] {        // exported type API
+    pub fn limit() -> unsigned<32> {        // exported type API
         return self.maximum;
     }
 }
@@ -493,7 +493,7 @@ Valid:
 
 ```siox
 entity Counter<W: integer> {
-    count: unsigned[W] out
+    count: unsigned<W> out
 }
 ```
 
@@ -531,8 +531,8 @@ closing brackets:
 struct Box<T> { value: T }
 struct Pair<T, U> { left: T, right: U }
 
-type Nested = Box<Box<unsigned[8]>>;
-type Named = Pair<U = Box<unsigned[16]>, T = Box<Box<unsigned[8]>>>;
+type Nested = Box<Box<unsigned<8>>>;
+type Named = Pair<U = Box<unsigned<16>>, T = Box<Box<unsigned<8>>>>;
 ```
 
 The parenthesis rule above applies to value expressions. A nested `<...>`
@@ -566,7 +566,7 @@ Valid:
 const DEFAULT_WIDTH: integer = 8;
 
 entity Counter<W: integer> {
-    count: unsigned[W] out
+    count: unsigned<W> out
 }
 ```
 
@@ -592,7 +592,7 @@ Valid inside implementation if used as a local compile-time value:
 
 ```siox
 impl<W: integer> Counter<W> {
-    const MAX: unsigned[W] = (1 << W) - 1;
+    const MAX: unsigned<W> = (1 << W) - 1;
 }
 ```
 
@@ -601,7 +601,7 @@ Invalid:
 ```siox
 entity Counter {
     const W: integer,
-    count: unsigned[W] out
+    count: unsigned<W> out
 }
 ```
 
@@ -627,7 +627,7 @@ use self::State::{Idle, Busy};         // enum variants, from this module
 use super::common::Bus;                // from the parent module
 pub use std::logic::{Bit, Logic};      // re-export
 
-type Word = unsigned[32];              // transparent alias: `Word` is `unsigned[32]`
+type Word = unsigned<32>;              // transparent alias: `Word` is `unsigned<32>`
 pub type Byte = integer<0..255>;
 type Pair<T> = Packet<T>;              // a generic alias
 ```
@@ -669,10 +669,10 @@ type Pair<T> = Packet<T>;              // a generic alias
   ranged integer, an applied generic. The alias is transparent for type
   identity; a distinct type is the newtype form, `struct Word(Bit[]);`
   (§3.28). A generic alias takes the same binder as other declarations and is
-  applied like its target: `Pair<unsigned[8]>` is `Packet<unsigned[8]>`,
+  applied like its target: `Pair<unsigned<8>>` is `Packet<unsigned<8>>`,
   and `type Pair<A, B> = (A, B);` names a tuple (§3.7a).
   An alias also names its type's constructor: `Word(x)` for
-  `type Word = unsigned[8];` is `unsigned[8](x)`.
+  `type Word = unsigned<8>;` is `unsigned<8>(x)`.
 - **A struct whose parameters shape its base's index range** is that family
   over the range: for `struct float<W: integer, M: integer>(Logic[W - M - 1 ..
   0 - M]);`, `float<32, 23>` is `float` over `[8..-23]`, as a type and as a
@@ -757,7 +757,7 @@ impl Top {
     attr keep for probe = true;        // a named `let`
     attr external_clock for p = true;  // a named instance
 
-    let probe: unsigned[8];
+    let probe: unsigned<8>;
     let p: Pll = { .clk = clk, .locked = l };
 }
 ```
@@ -879,7 +879,7 @@ module design;
 
 impl Pipeline {
     #[allow(undriven_output)]         // a probe kept for the waveform
-    let probe: unsigned[8];
+    let probe: unsigned<8>;
 
     process {
         #[allow(possible_latch)]      // this latch is meant
@@ -914,7 +914,7 @@ entirely their **operator impls**:
 `signed` has a signed `Ord` (compare), an arithmetic `>>`, and a signed `/`;
 `unsigned` uses the kernel's unsigned operators. There is no `signed`/`unsigned`
 marker (attribute or trait) — signedness is behaviour, and behaviour lives in
-impls. Sign extension when widening is std's too: `signed[16](x)` calls
+impls. Sign extension when widening is std's too: `signed<16>(x)` calls
 `impl From<signed> for signed` (§3.17), and `std::bits::sext` (re-exported
 by the prelude) reads a signed vector's value as a kernel integer.
 
@@ -1041,13 +1041,13 @@ A tuple groups values by position instead of by name: several results from
 one function, or several signals matched at once.
 
 ```siox
-fn divmod(a: unsigned[8], b: unsigned[8]) -> (unsigned[8], unsigned[8]) {
+fn divmod(a: unsigned<8>, b: unsigned<8>) -> (unsigned<8>, unsigned<8>) {
     return (a / b, a % b);
 }
 
-let (q: unsigned[8], r: unsigned[8]) = divmod(x, 7);
-let pair: (Bit, unsigned[4]) = ('1', 9);
-let low: unsigned[4] = pair.1;
+let (q: unsigned<8>, r: unsigned<8>) = divmod(x, 7);
+let pair: (Bit, unsigned<4>) = ('1', 9);
+let low: unsigned<4> = pair.1;
 
 match (state, start, count) {
     (State::Idle, '1', _)   => next = State::Run,
@@ -1082,7 +1082,7 @@ signal or return flattens as a struct does (waveforms show `t.0`, `t.1`) and
 costs nothing beyond its elements. In hardware a tuple is wires.
 
 - **Assignment** is by position, with each element's own rules: a literal
-  reads through its position's type (`('1', 9)` into `(Bit, unsigned[4])`),
+  reads through its position's type (`('1', 9)` into `(Bit, unsigned<4>)`),
   and widths must match exactly.
 - **Destructuring** evaluates the value once, then writes each position, so
   `(a, b) = (b, a);` swaps in a process.
@@ -1158,8 +1158,8 @@ may take type parameters.
 ```siox
 enum Command {
     Idle,
-    Write { addr: unsigned[16], data: unsigned[32] },
-    Read(unsigned[16]),
+    Write { addr: unsigned<16>, data: unsigned<32> },
+    Read(unsigned<16>),
 }
 let c: Command = Command::Write { .addr = 0x10, .data = word };
 let r: Command = Command::Read(7);
@@ -1210,8 +1210,8 @@ This includes:
 - `Bit`.
 - `Logic`.
 - `Bool`.
-- `unsigned[N]`.
-- `signed[N]`.
+- `unsigned<N>`.
+- `signed<N>`.
 - Enums.
 - Arrays of digital values.
 - Structs whose fields are digital.
@@ -1243,7 +1243,7 @@ Struct example:
 ```siox
 struct Packet {
     valid: Bit,
-    data: unsigned[32]
+    data: unsigned<32>
 }
 
 let p: Packet;
@@ -1272,7 +1272,7 @@ annotation, a port, an assignment target, a comparison counterpart — overrides
 
 | literal | default | narrows to (with context) |
 | ------- | ------- | ------------------------- |
-| `42`      | `integer` | `unsigned[N]` / `signed[N]` |
+| `42`      | `integer` | `unsigned<N>` / `signed<N>` |
 | `3.14`    | `real`    | — |
 | `'0'`     | `Char`    | `Bit` / `Logic` / any enum with that char variant |
 | `"abc"`   | `Char[3]` (fixed text) | `String` (growable testbench text) |
@@ -1281,7 +1281,7 @@ annotation, a port, an assignment target, a comparison counterpart — overrides
 An uncontextualized `'0'` expression has type `Char`, but
 `let i: Logic = '0';` is a `Logic` and `let b: Bit = '1';` a `Bit`.
 An uncontextualized `42` expression has type `integer`, but
-`let n: unsigned[8] = 42;` is an `unsigned[8]`. Every `let` still requires
+`let n: unsigned<8> = 42;` is an `unsigned<8>`. Every `let` still requires
 its type annotation. The context reaches through an
 if-expression too: `b = if c { '1' } else { '0' };` with `b: Bit` types the
 branches as `Bit`. Char literals are ambiguous by nature because
@@ -1292,7 +1292,7 @@ Bits are concatenated with a brace list of positional values, most-significant
 first (distinguished from a struct literal by the absence of leading `.`):
 
 ```siox
-let byte: unsigned[8] = { hi_nibble, lo_nibble };  // hi occupies bits 7..4
+let byte: unsigned<8> = { hi_nibble, lo_nibble };  // hi occupies bits 7..4
 ```
 
 For structs:
@@ -1461,7 +1461,7 @@ implementation. Functions, constants and mode fields stay at the root.
 impl Cpu {
     let wrapped: Bit = '0';              // shared: declared outside
     counter: {
-        let n: unsigned[8] = 0;          // a register, private to the block
+        let n: unsigned<8> = 0;          // a register, private to the block
         step: process {
             if clk.rising() { n = n + 1; wrapped = if n == 255 { '1' } else { '0' }; }
         }
@@ -1489,7 +1489,7 @@ Its meaning depends on context.
 Declaration initialization:
 
 ```siox
-let value: unsigned[8] = 0;
+let value: unsigned<8> = 0;
 ```
 
 Combinational assignment:
@@ -1577,7 +1577,7 @@ Local variables update immediately:
 ```siox
 process {
     if clk.rising() {
-        let tmp: unsigned[8] = a;
+        let tmp: unsigned<8> = a;
         a = b;
         b = tmp;
     }
@@ -1747,7 +1747,7 @@ Use constructors/casts:
 ```siox
 let b: Bit = Bit(x);
 let l: Logic = Logic(b);
-let u: unsigned[8] = unsigned[8](value);
+let u: unsigned<8> = unsigned<8>(value);
 ```
 
 This is especially important for `Logic` to `Bit` because unknown/high-impedance states may need explicit handling.
@@ -1758,9 +1758,9 @@ This is especially important for `Logic` to `Bit` because unknown/high-impedance
 **Explicit conversions** use type application — `T(x)` — plus `resize`:
 
 ```siox
-y = unsigned[16](a);  // widen: zero-extends
-z = signed[16](s);    // widen: sign-extends (std's From<signed> for signed)
-n = unsigned[4](a);   // narrow: truncates
+y = unsigned<16>(a);  // widen: zero-extends
+z = signed<16>(s);    // widen: sign-extends (std's From<signed> for signed)
+n = unsigned<4>(a);   // narrow: truncates
 k = integer(s);       // the raw (unsigned) bits as a kernel word
 r = resize(a, W + 1); // same rule, width as a const-evaluable value
 ```
@@ -1770,16 +1770,16 @@ target family declares `impl From<S> for T` for the source's type (below).
 Between `integer` and `real` it converts the *number*: `integer(r)`
 truncates toward zero and `real(n)` is exactly n. A vector from a `real`
 converts the number too, in hardware and in simulation alike:
-`unsigned[8](100.75)` is 100, through `integer` (#568). A real's IEEE-754
+`unsigned<8>(100.75)` is 100, through `integer` (#568). A real's IEEE-754
 bit pattern is read explicitly with `core::intrinsics::to_bits(r)`, a
 `natural`, as rustc's `f64::to_bits`. An `integer` is also
 promoted to `real` implicitly, by value, where a `real` is expected
 (`let r: real = n;`, `1.5 + n`). The compiler tracks no signedness (§3.10);
-std's `From<signed> for signed` is what makes `signed[16](s)` copy the sign
+std's `From<signed> for signed` is what makes `signed<16>(s)` copy the sign
 bit, as VHDL's `resize` (narrowing keeps the low bits):
 
 ```siox
-z = signed[16](s);   // -56 stays -56
+z = signed<16>(s);   // -56 stays -56
 k = sext(s);         // the signed *value* as a kernel integer
 ```
 
@@ -1787,8 +1787,8 @@ k = sext(s);         // the signed *value* as a kernel integer
 static — a const-evaluable value argument in width position *is* a generic
 argument.
 
-**Constant conversion arguments must fit the target**: `unsigned[4](300)` and
-`signed[4](-9)` are compile-time errors (`-8..7` is signed[4]'s domain), the same
+**Constant conversion arguments must fit the target**: `unsigned<4>(300)` and
+`signed<4>(-9)` are compile-time errors (`-8..7` is signed<4>'s domain), the same
 rule as ranged-numeric initialisers. Dynamic writes to ranged-numeric values
 are checked by the native simulation runtime; a violation fails the test and
 reports the assignment's source location. Raw vector resizing still uses the
@@ -1812,13 +1812,21 @@ writes the conversion out:
 
 ```siox
 let arr: Logic[8] = "00011000";
-let u: unsigned[8] = arr;          // Into<unsigned> for Logic[]: 24
+let u: unsigned<8> = arr;          // Into<unsigned> for Logic[]: 24
 let f: ufixed<8, 4> = arr;         // Into<ufixed> for Logic[]: 1.5
 let back: Logic[8] = u;            // Into<Logic[]> for unsigned
-let s: unsigned[8] = u + arr;      // error: write `unsigned[8](arr)`
+let s: unsigned<8> = u + arr;      // error: write `unsigned<8>(arr)`
 ```
 
-A nominal vector family and a plain array of the same elements (`unsigned[8]`,
+**Vector bounds go in angle brackets.** `unsigned` and `signed` are always
+vectors, so their bounds are written as a format's are (`ufixed<8, 4>`):
+`unsigned<8>` gives a width, `unsigned<7..0>` a range of bit positions, and
+both take constant expressions (`unsigned<W * 2>`). Square brackets after one
+make an array: `unsigned<8>[4]` is four of them. The older `unsigned[8]` still
+means the same and warns (W-P022). A one-bit `signed` (`signed<1>`) is an
+error: it would hold only its sign bit, which is a `Bit`.
+
+A nominal vector family and a plain array of the same elements (`unsigned<8>`,
 `Logic[8]`) are different types, joined only by an `Into`. std declares one
 both ways between `Logic[]` and each family that is a newtype over it —
 `unsigned`, `signed`, `ufixed`, `sfixed`, `float` — as a copy by position, the
@@ -1837,9 +1845,9 @@ integer  →  unsigned / signed  →  ufixed / sfixed  →  float<W, M>  →  re
 
 - **The result holds both operands exactly** below `float`: the larger
   integer part and the larger fraction, and one more integer bit for an
-  `unsigned` beside a signed type. `unsigned[8] + signed[8]` is a
-  `signed[9]`; `sfixed<8, 4> + sfixed<12, 6>` is an `sfixed<12, 6>`;
-  `sfixed<8, 4> + unsigned[8]` is an `sfixed<13, 4>`. Two floats take the
+  `unsigned` beside a signed type. `unsigned<8> + signed<8>` is a
+  `signed<9>`; `sfixed<8, 4> + sfixed<12, 6>` is an `sfixed<12, 6>`;
+  `sfixed<8, 4> + unsigned<8>` is an `sfixed<13, 4>`. Two floats take the
   wider exponent and mantissa.
 - **A promotion is the constructor**: an operand becomes `T(x)` through std's
   `impl From<S> for T`. The promoted format holds every value of the
@@ -1886,7 +1894,7 @@ Valid:
 
 ```siox
 entity Producer {
-    data: unsigned[8] out,
+    data: unsigned<8> out,
     bus: Stream Source,          // a view in the direction slot
 }
 ```
@@ -1965,11 +1973,11 @@ Usage:
 
 ```siox
 entity Producer {
-    bus: Stream<unsigned[32]> StreamSource
+    bus: Stream<unsigned<32>> StreamSource
 }
 
 entity Consumer {
-    bus: Stream<unsigned[32]> StreamSink
+    bus: Stream<unsigned<32>> StreamSink
 }
 ```
 
@@ -2021,7 +2029,7 @@ their leaf spellings match and may independently define a method with the same
 name.
 
 ```siox
-let wire: Stream<unsigned[32]>;
+let wire: Stream<unsigned<32>>;
 let p: Producer = { .bus = wire };
 let c: Consumer = { .bus = wire };
 ```
@@ -2236,7 +2244,7 @@ pub trait Match<Pattern> {
 A bit pattern is only meaningful in `match` position — it is not a value:
 
 ```siox
-let x: unsigned[4] = "10--";   // '-' here is the std_ulogic value, not a wildcard
+let x: unsigned<4> = "10--";   // '-' here is the std_ulogic value, not a wildcard
 ```
 
 Patterns are checked against the matched value's domain. An enum arm must use
@@ -2325,7 +2333,7 @@ element's full metavalue discriminant as well as its value bit, so writing `'X'`
 or `'Z'` and reading it through another runtime index preserves the symbol.
 
 Explicit nonzero labels occupy compact storage by subtracting the declared
-low bound. For `unsigned[15..8]`, label 8 is storage bit 0 and label 15 is
+low bound. For `unsigned<15..8>`, label 8 is storage bit 0 and label 15 is
 storage bit 7; the vector is still eight bits wide. This mapping applies to
 constant and runtime indices and slices.
 
@@ -2333,21 +2341,21 @@ Ranges are inclusive, including partial ranges. A partial range follows the
 indexed object left to right and keeps its order: an omitted bound comes from
 the object's `'left` or `'right`, and the slice keeps the object's own order,
 so `v[..]` is `v`. A packed vector keeps its significance — on one declared
-ascending (a width: `unsigned[8]` is `0..7`) the slice runs high to low — and
+ascending (a width: `unsigned<8>` is `0..7`) the slice runs high to low — and
 an unpacked array keeps its element order:
 
 ```siox
-let down: unsigned[7..0];
+let down: unsigned<7..0>;
 down[..4]   // down'left..4  = 7..4
 down[3..]   // 3..down'right = 3..0
 down[..]    // down'left..down'right = 7..0, which is `down`
 
-let v: unsigned[8];      // 0..7
+let v: unsigned<8>;      // 0..7
 v[..4]      // bits 4 down to 0: the low five bits, in order
 v[4..]      // bits 7 down to 4: the high nibble, in order
 v[..]       // v
 
-let arr: unsigned[8][10..13];
+let arr: unsigned<8>[10..13];
 arr[..12]   // elements 10, 11, 12, in order
 ```
 
@@ -2405,11 +2413,11 @@ with `{}`, and grows with `push`/`push_str`; `format!(..)` builds one. See
 element, most-significant/first element leftmost:
 
 ```siox
-let table: unsigned[8][4];
+let table: unsigned<8>[4];
 table = [10, 20, 30, 40];   // four 8-bit elements
 y = table[sel];             // runtime index reads the lookup table
 
-let matrix: unsigned[8][3][2];
+let matrix: unsigned<8>[3][2];
 matrix[row][column] = value;
 y = matrix[row][column];    // every runtime dimension is supported
 ```
@@ -2496,7 +2504,7 @@ used as a type width, range bound, index, constant, or ordinary expression:
 
 ```siox
 const WIDTH: integer = 1_28;
-let mask: unsigned[WIDTH] = 0xffff_ffff_ffff_ffff;
+let mask: unsigned<WIDTH> = 0xffff_ffff_ffff_ffff;
 let lanes: Bit[0x3..0b0];
 let rate: real = 1_000.25_5;
 ```
@@ -2538,10 +2546,10 @@ impl Prefix<"o", string> for unsigned {}   // octal: 3 bits/digit
 ```
 
 ```siox
-let a: unsigned[8]  = x"AB";        // hex: width = 4 * digits
-let t: unsigned[6]  = o"17";        // octal: width = 3 * digits (= 15)
-let k: unsigned[24] = x"123ABC";
-let m: unsigned[8]  = "01010101";   // no prefix: a string of logic values
+let a: unsigned<8>  = x"AB";        // hex: width = 4 * digits
+let t: unsigned<6>  = o"17";        // octal: width = 3 * digits (= 15)
+let k: unsigned<24> = x"123ABC";
+let m: unsigned<8>  = "01010101";   // no prefix: a string of logic values
 ```
 
 `x"…"` and `o"…"` are 2-value radix expansions. A prefix that no `impl Prefix`
@@ -2644,7 +2652,7 @@ Logical shifts are total operations: a shift count greater than or equal to
 the operand width produces zero. This applies identically in compiled design
 logic and native testbench expressions; it never inherits C undefined behavior
 or LLVM poison semantics. A constant expression can acquire a wider contextual
-width, so `unsigned[128](1) << 64` remains a valid cross-word shift.
+width, so `unsigned<128>(1) << 64` remains a valid cross-word shift.
 
 **An operator keeps its receiver's format.** When an impl returns its own
 receiver type, the result has the receiver's declared index range as well as
@@ -2898,8 +2906,8 @@ unconstrained array likewise fills the terminal array's range.
 or fields — it cannot add. To build a bigger type, use **composition**:
 
 ```siox
-struct Header { valid: Bit, kind: unsigned[4] }
-struct Packet { header: Header, data: unsigned[8] }   // holds one, not extends it
+struct Header { valid: Bit, kind: unsigned<4> }
+struct Packet { header: Header, data: unsigned<8> }   // holds one, not extends it
 ```
 
 and read through the field that holds it (`pkt.header.valid`). Nested struct
@@ -2930,7 +2938,7 @@ that boundary rather than a property of the enum:
 
 ```siox
 enum State { Idle, Run, Done }
-fn encode(s: State) -> unsigned[8] { … }   // the return type sets the width
+fn encode(s: State) -> unsigned<8> { … }   // the return type sets the width
 ```
 
 **Conversions follow from derivation.** `T(x)` (the only conversion syntax —
@@ -2944,7 +2952,7 @@ always visible at the site.
 
 **A sized family's constructor.** For an array family, `T[range](x)` — or
 `T<args>(x)` for a family shaped by its parameters (§3.4) — is the kernel's
-raw resize (`unsigned[16](x)`) unless the family declares
+raw resize (`unsigned<16>(x)`) unless the family declares
 `impl From<S> for T` for the argument's type: then it calls that impl, whose
 body reads the format being built as **`Self'left`, `'right`, `'high`, `'low`
 and `'length`**, VHDL's type attributes. That is how `std::fixed` and
@@ -2967,7 +2975,7 @@ without an initializer takes its type's **default**, written `T::default()`:
 
 ```siox
 let p: Phase;          // == Phase::default(): the default Phase
-let n: unsigned[8];        // == 0
+let n: unsigned<8>;        // == 0
 ```
 
 **Group declaration.** One `let` may declare several names with one type and
@@ -3001,7 +3009,7 @@ still builds the default, with the warning `renamed_default` (W-P020).
 let p: Phase;                        // implicit: the default Phase
 let p2: Phase = Phase();             // explicit: the same default, written out
 let p3: Phase = Phase::default();    // and the trait spelling of it
-let n: unsigned[8] = unsigned[8]();  // == 0
+let n: unsigned<8> = unsigned<8>();  // == 0
 ```
 
 **The derived default is structural** (VHDL's `T'LEFT`), applied recursively:
@@ -3052,7 +3060,7 @@ macro check($c: expr) { assert!($c); }                 // two forms,
 macro check($c: expr, $m: expr) { assert!($c, $m); }   // chosen per call
 
 impl Cpu {
-    probe!(sum_q, unsigned[32]);       // implementation members
+    probe!(sum_q, unsigned<32>);       // implementation members
     process {
         check!(twice!(a) == 2 * a);    // a statement, around an expression
     }
@@ -3286,7 +3294,7 @@ paths map relative to the configured `--std` directory instead.
 Aliases create local names:
 
 ```siox
-type Word = unsigned[32];
+type Word = unsigned<32>;
 ```
 
 Fully-qualified paths remain valid:
@@ -3371,7 +3379,7 @@ The compiler can reject ill-typed programs before elaboration.
 
 ### Acceptance criteria
 
-- Cannot assign `unsigned[8]` to `unsigned[16]` without explicit conversion, unless widening rules are explicitly added.
+- Cannot assign `unsigned<8>` to `unsigned<16>` without explicit conversion, unless widening rules are explicitly added.
 - Cannot use undeclared attributes.
 - Cannot apply attributes to wrong targets.
 - Cannot write to `in` ports inside an entity.
@@ -3691,7 +3699,7 @@ assert!(cond, "message");                     // macro: captures the source loca
 stop();                                       // function: halt (test passes so far)
 finish();                                     // function: end the simulation cleanly
 seed(42);                                     // functions: deterministic RNG
-let r: unsigned[8] = randint(10, 20);             //   (runtime-provided, std::rand)
+let r: unsigned<8> = randint(10, 20);             //   (runtime-provided, std::rand)
 ```
 
 `print!` auto-newlines (like `$display`); real values print as floats, `Char`
@@ -3855,8 +3863,8 @@ the design. In a native `#[test]`, the generated executable opens the path when
 the test runs; there the path may be any string value, resolved against the
 source directory as a literal is. `read<String>` decodes UTF-8 into a
 `String` in a test; in hardware `read<Char[N]>` bakes fixed text. `read<integer>` consumes raw little-endian binary, while a
-packed numeric request such as `read<unsigned[16]>` reads the integer data and
-uses the ordinary `unsigned[16](integer)` construction. One numeric element
+packed numeric request such as `read<unsigned<16>>` reads the integer data and
+uses the ordinary `unsigned<16>(integer)` construction. One numeric element
 consumes `ceil(width / 8)` file bytes. A destination may be one requested value
 or a fixed array of it; short input zero-fills, and oversized, missing, or
 invalid input fails the owning compile or test phase. In a `#[test]`,
@@ -3865,7 +3873,7 @@ vector, in the prelude): as many elements as it holds, a trailing partial
 element being an error. `read<T[]>` is an error, since a `T[]` takes its
 length from its value. A `Vec`'s elements are writable (`xs[i] = v`), and
 like any array it is a value: assigning it copies. An element may be a fixed
-array (`Vec<unsigned[8][2]>`): its packed bits, inner index 0 lowest, and
+array (`Vec<unsigned<8>[2]>`): its packed bits, inner index 0 lowest, and
 `xs[i][j] = v` updates the element. `xs.push(v)` appends, as a Rust `Vec`
 does; an unset `Vec`, or `[]`, is empty. A `Vec` of a character enum
 (`read<Vec<Logic>>`, `read<Vec<Bit>>`) reads a text file instead, one symbol
@@ -3933,7 +3941,7 @@ one meaning everywhere.) Both endpoints must be integer or packed-numeric
 values. So an index loop over an `N`-element array runs to `N-1`:
 
 ```siox
-let acc: unsigned[8] = 0;
+let acc: unsigned<8> = 0;
 for x in xs { acc = acc + x; }          // element iteration (no bounds needed)
 for i in 0..xs'length - 1 { acc = acc + xs[i]; }   // 0,1,...,length-1
 for i in xs'length - 1..0 { acc = acc + xs[i]; }   // same, high index first
@@ -3972,7 +3980,7 @@ impl CounterTest {
     let clk: Bit = '0';
     let rst: Logic = '1';
     let en: Bit = '1';
-    let count: unsigned[8];
+    let count: unsigned<8>;
 
     let dut: Counter<W = 8> = {
         .clk = clk,
@@ -4169,7 +4177,7 @@ The language kernel provides exactly four base types:
   table; against `Bit`/`Logic`/an enum it reads as the matching variant
   (`'Z'` is the Logic value, not code point 90); against a future encoding
   type (`Ascii`) it reads through that table. A context that cannot read a
-  character — a numeric type — is an error: `n == 'c'` with `n: unsigned[8]`
+  character — a numeric type — is an error: `n == 'c'` with `n: unsigned<8>`
   does not compile; convert through a table instead. Any Unicode symbol is
   a valid literal (`'€'`).
 
@@ -4185,7 +4193,7 @@ Plus the type machinery: enums (including character-literal variants —
 symbol domains themselves), structs, arrays, ranges, value-range
 constraints (3.26), and events. Every other type is declared in `std/` as
 ordinary source, the way VHDL declares `bit`, `boolean` and `std_ulogic`
-in library code — `unsigned[N]`/`signed[N]` derive from `Logic`, `std::numeric`
+in library code — `unsigned<N>`/`signed<N>` derive from `Logic`, `std::numeric`
 derives the C-style ranged integers, and fixed text is `Char[N]` with its
 length fixed at elaboration from the initializer; growable text is std's
 `String`. UTF-8 is a std encoding table applied at
@@ -4222,12 +4230,12 @@ detection is applied to it (`clk.rising()`, per 3.10).
 Contains the derived numeric vectors:
 
 ```siox
-unsigned[N]   // vector of Logic, unsigned interpretation  (VHDL `unsigned`)
-signed[N]    // vector of Logic, two's-complement          (VHDL `signed`)
+unsigned<N>   // vector of Logic, unsigned interpretation  (VHDL `unsigned`)
+signed<N>    // vector of Logic, two's-complement          (VHDL `signed`)
 ```
 
 Both are derived from `Logic` but accept the kernel base type `integer` on
-assignment (`let x: unsigned[8] = 42;`), plus operations:
+assignment (`let x: unsigned<8> = 42;`), plus operations:
 
 - Arithmetic.
 - Bitwise logic.
