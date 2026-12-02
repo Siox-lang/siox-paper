@@ -2058,6 +2058,38 @@ impl<T> ToString for T {           // std: every value has `to_string()`
 }
 ```
 
+An **associated type** is a type each impl names once, as Rust's. The
+trait declares it (`type Item;`) and uses it as `Self::Item`; an impl names
+it (`type Item = integer;`), and must name each one its trait declares. A
+type implements such a trait once, so the type a use means is never in
+doubt. (`I::Item` on a generic parameter is not supported yet.)
+
+**Iteration** goes through two core traits, as Rust's. `for x in c` takes
+`c.into_iter()` and, while the iterator is not `done()`, binds
+`x = it.next()`; an iterator passed to `for` is used as it is. Without
+`Option`, the end is `done()` rather than a `None` from `next()`. std's
+collections and `Range` implement `IntoIterator`; a user type can too.
+Arrays, `Vec` and range literals keep their built-in loop, which hardware
+unrolls.
+
+```siox
+pub trait Iterator {
+    type Item;
+    fn done() -> Bool;
+    fn next() -> Self::Item;
+}
+pub trait IntoIterator {
+    type Item;
+    type IntoIter;
+    fn into_iter() -> Self::IntoIter;
+}
+
+for x in queue { .. }          // VecDeque: front to back
+for e in map { e.0; e.1; }     // BTreeMap: (key, value) in key order
+let r: Range = 3..1;
+for k in r { .. }              // 3, 2, 1
+```
+
 Indexing has two standard compile-time contracts. Built-in packed vectors and
 arrays use intrinsic lowering; other types fall back to these traits:
 

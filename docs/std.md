@@ -576,6 +576,11 @@ let next: integer = queue.pop_front();
   it, a `Display` impl decides how a struct reads).
 - **Ordered maps.** `BTreeMap` and `BTreeSet` keep their keys in order, so
   iteration reproduces run to run. Keys need `Ord`.
+- **Iteration.** `for x in c` works on every collection through
+  `IntoIterator` (core, in the prelude with `Iterator`): `VecDeque` and
+  `LinkedList` front to back, `BTreeSet` ascending, `BinaryHeap` in heap
+  order, `BTreeMap` as `(key, value)` pairs in key order. `to_vec()` copies a
+  collection's elements into a `Vec`.
 - **Results that are `Option` in Rust** (`pop`, `get`, `peek`, `first`) return
   the element; an empty collection or a missing key stops the test. They become
   `Option<T>` when payload enums land.
