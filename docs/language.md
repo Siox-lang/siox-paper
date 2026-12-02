@@ -1186,6 +1186,13 @@ core has `Option<T>` (`Some(T)`, `None`) and `Result<T, E>` (`Ok(T)`,
 `is_ok`/`is_err`, `unwrap_or` and `unwrap` (which stops the test on
 `None`/`Err`).
 
+**Errors are values.** siox has no exceptions: hardware has no stack to
+unwind, and a value works the same in a testbench and in logic. Expected
+absence is an `Option` (std's collections return one where a lookup can
+find nothing), an expected failure with a reason a `Result<T, E>`, and a bug
+stops the test (`unwrap`, `assert!`). Catching one is a `match` where it is
+handled. A `?` operator to pass `None`/`Err` up to the caller is planned.
+
 ---
 
 ### 3.9 Digital system attributes exist on every digital/discrete value

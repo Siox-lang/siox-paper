@@ -568,7 +568,8 @@ let seen: BTreeMap<integer, String>;
 seen.insert(3, format!("{}-{}", names[0], 3));
 let queue: VecDeque<integer>;
 queue.push_back(1);
-let next: integer = queue.pop_front();
+let next: Option<integer> = queue.pop_front();   // Some(1)
+let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
 ```
 
 - **Text.** A `Char[N]` or literal assigns into a `String`, never the reverse.
@@ -582,9 +583,12 @@ let next: integer = queue.pop_front();
   `LinkedList` front to back, `BTreeSet` ascending, `BinaryHeap` in heap
   order, `BTreeMap` as `(key, value)` pairs in key order. `to_vec()` copies a
   collection's elements into a `Vec`.
-- **Results that are `Option` in Rust** (`pop`, `get`, `peek`, `first`) return
-  the element; an empty collection or a missing key stops the test. They become
-  `Option<T>` when payload enums land.
+- **Lookups that can find nothing return `Option`**, as Rust's do: `Vec`'s
+  `pop`, `first`, `last`; `VecDeque`'s and `LinkedList`'s `pop_front`,
+  `pop_back`, `front`, `back` (and `VecDeque::get`); `BinaryHeap`'s `pop`,
+  `peek`; `BTreeSet`'s `first`, `last`; `BTreeMap`'s `get`, `remove`. An index
+  out of range in `Vec::insert`/`remove` still stops the test, as Rust
+  panics.
 - **Written in std.** Every collection is ordinary siox over `Vec`
   (`std/alloc/`). Simplifications with a known cost are marked `ponytail:` in
   the source: the maps and sets search linearly, `VecDeque::push_front` with
