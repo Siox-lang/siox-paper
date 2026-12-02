@@ -1174,9 +1174,11 @@ match c {
 A variant pattern binds its fields' names for that arm (`Command::Read(addr)`,
 `Command::Write { addr, .. }`); `_` skips one, and a field takes any pattern
 (`Some(0..15)`, `Command::Write { addr: 0x10, data }`), arms tried in order. Every variant must be covered, or `_`
-present. A sum type is a tag (the variant) and each variant's fields: in
-hardware a kind field and the data beside it, for now one place per variant's
-field rather than one shared region. It prints as Rust's `Debug` writes it:
+present. A sum type is a tag (the variant) and its variants' fields. Only
+the tagged variant is ever read, so in memory the variants share one region
+after the tag, as wide as the widest (`Command` above is its tag plus 48
+bits, not 64). In hardware each field is still its own signal; sharing them
+is a synthesis choice, made only where the logic allows it. It prints as Rust's `Debug` writes it:
 `Some(3)`, `None`, `Write { addr: 16, data: 255 }`.
 
 core has `Option<T>` (`Some(T)`, `None`) and `Result<T, E>` (`Ok(T)`,
