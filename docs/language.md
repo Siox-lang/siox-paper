@@ -1176,7 +1176,8 @@ A variant pattern binds its fields' names for that arm (`Command::Read(addr)`,
 (`Some(0..15)`) is not supported yet. Every variant must be covered, or `_`
 present. A sum type is a tag (the variant) and each variant's fields: in
 hardware a kind field and the data beside it, for now one place per variant's
-field rather than one shared region. It prints as that tag and its fields.
+field rather than one shared region. It prints as Rust's `Debug` writes it:
+`Some(3)`, `None`, `Write { addr: 16, data: 255 }`.
 
 core has `Option<T>` (`Some(T)`, `None`) and `Result<T, E>` (`Ok(T)`,
 `Err(E)`), in the prelude with their variants bare, and `is_some`/`is_none`,
