@@ -156,7 +156,7 @@ testbenches, at any width:
 | `reverse_bits()` | both | the bits in the opposite order |
 | `pow(exp)` | both | `self` to the power `exp`, wrapping like `*` |
 | `saturating_add(rhs)`, `saturating_sub(rhs)` | both | the sum / difference, held at the type's bounds instead of wrapping |
-| `checked_add(rhs)`, `checked_sub(rhs)`, `checked_mul(rhs)` | `unsigned` | the result as `Some(..)`, or `None` where it would wrap |
+| `checked_add(rhs)`, `checked_sub(rhs)`, `checked_mul(rhs)` | `unsigned`, `signed` | the result as `Some(..)`, or `None` where it would wrap |
 | `rotate_left(n)`, `rotate_right(n)` | `unsigned` | shifted, with the bits off one end coming in at the other |
 | `is_power_of_two()` | `unsigned` | `Bool`: exactly one bit set |
 | `next_power_of_two()` | `unsigned` | the smallest power of two not below `self`; 1 for zero, zero when it does not fit |
@@ -164,8 +164,8 @@ testbenches, at any width:
 
 Bit `k` is `k` places above the LSB, `'low + k`, whichever way the range runs
 (`'high` is the MSB). A metavalue is neither `'0'` nor `'1'`: `count_ones`
-skips an `'X'`, and `leading_zeros` stops at one. `checked_*` (Rust's
-`Option` results) waits for payload enums.
+skips an `'X'`, and `leading_zeros` stops at one. `checked_*` returns an
+`Option`, as Rust's does.
 
 ## `core::ops` (re-exported by `std::ops`)
 
