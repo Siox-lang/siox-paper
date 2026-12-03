@@ -1150,8 +1150,8 @@ enum State {
 }
 ```
 
-**Sum types.** A variant may carry data, by position or by name, as Rust's
-(the payload-enums proposal). Such an enum is a *sum type*: its variants are
+**Sum types.** A variant may carry data, by position or by name, as Rust's.
+Such an enum is a *sum type*: its variants are
 names only, with no character variants and no explicit discriminants, and it
 may take type parameters.
 
