@@ -322,8 +322,13 @@ The resize styles of `std::fixed` and `std::float`, after VHDL's
 
 ```siox
 pub enum Overflow { Saturate, Wrap }
-pub enum Rounding { Nearest, Truncate }
+pub enum Rounding { Nearest, Truncate, Ceil, Floor, NearestAway }
 ```
+
+`Nearest` is ties to even for a float and ties away from zero for fixed
+point; `Truncate` is toward zero for a float and toward minus infinity for
+fixed point; `Ceil` and `Floor` go toward plus and minus infinity, and
+`NearestAway` is to nearest with ties away from zero (IEEE's five).
 
 ## `std::ffi`
 
@@ -431,9 +436,10 @@ let r: real = real(gain);                           // 2.5
 - `ufixed<6, 2>::resize(x, overflow, rounding)` (and `sfixed`) chooses the
   styles, VHDL's `fixed_overflow_style` and `fixed_round_style`, from
   `std::numeric`: `Overflow::Saturate` or `Overflow::Wrap` (drop the bits
-  above the format), `Rounding::Nearest` or `Rounding::Truncate` (toward
-  minus infinity, dropping the bits below). Wrap with truncate is a plain bit
-  selection, no logic at all.
+  above the format), and any `Rounding`: `Truncate` and `Floor` drop the bits
+  below (toward minus infinity), `Ceil` rounds up, `Nearest` and
+  `NearestAway` to the nearest step with ties away. Wrap with truncate is a
+  plain bit selection, no logic at all.
 
 ```siox
 use std::numeric::{Overflow, Rounding};
@@ -469,18 +475,21 @@ let v: real = real(r);
   and 127 for `float<32, 23>`). The
   constructor `float<W, M>(x)` takes a `real` or an `integer` to the format,
   rounding to nearest even.
-- Subnormals are flushed to zero on input and output, VHDL's
-  `denormalize => false` and the usual FPGA choice.
+- Subnormals follow IEEE-754 (gradual underflow), as Rust's `f32`/`f64` and
+  VHDL-2008's `denormalize => true`: below the smallest normal a result is
+  subnormal, not zero, and every operation reads one at its value. `is_zero`
+  is true for `±0` only.
 - Everything is siox source over the packed word: no compiler intrinsic.
 - Operators execute in both test processes and ordinary hardware entities.
   Source-defined function locals retain shared Process value IDs; the old
   hardware tree-inlining size restriction is gone. The hardware and procedural
   binary32 conformance tests check the same 44 operand pairs for `*`, `+`, `-`.
 - Between formats: the constructor `float<16, 10>(x)` from another `float`
-  rounds to nearest even; `float<16, 10>::resize(x, rounding)` takes a
-  `std::numeric::Rounding`, where `Truncate` rounds toward zero. Overflow
-  follows IEEE-754 for the rounding: infinite to nearest, the largest finite
-  number truncated. NaN, infinity and zero carry over.
+  rounds to nearest even; `float<16, 10>::resize(x, rounding)` takes any
+  `std::numeric::Rounding` (`Truncate` toward zero, `Ceil`, `Floor`,
+  `NearestAway`). Overflow follows IEEE-754 for the rounding: infinite where
+  it rounds away from zero, else the largest finite number. NaN, infinity
+  and zero carry over.
 - `/` rounds to nearest even: `x / 0` is infinite, `0 / 0` and `inf / inf`
   are NaN, `x / inf` is zero.
 - Fixed point converts both ways: `float<32, 23>(x)` from a `ufixed`/`sfixed`
@@ -492,7 +501,6 @@ let v: real = real(r);
 - `*`, `/` and `sqrt` work in the 64-bit kernel word, so they hold for formats
   with up to 28 mantissa bits (binary16, bfloat16, binary32); binary64 needs
   wider kernel arithmetic.
-- Not yet: subnormals, other rounding modes.
 
 ## `std::sync`
 
