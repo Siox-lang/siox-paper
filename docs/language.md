@@ -1191,7 +1191,24 @@ unwind, and a value works the same in a testbench and in logic. Expected
 absence is an `Option` (std's collections return one where a lookup can
 find nothing), an expected failure with a reason a `Result<T, E>`, and a bug
 stops the test (`unwrap`, `assert!`). Catching one is a `match` where it is
-handled. A `?` operator to pass `None`/`Err` up to the caller is planned.
+handled.
+
+**`?` passes a `None` or `Err` up.** In a function returning an `Option` or a
+`Result`, `e?` is the value inside `e`, or returns `None` / `Err(error)` from
+the function at once. The error converts to the function's through an `Into`,
+implicitly, as anything stored does. It works in hardware functions too: it
+is an early return.
+
+```siox
+fn route(m: BTreeMap<integer, integer>, a: integer) -> Option<integer> {
+    let hop: integer = m.get(a)?;     // None here returns None
+    return m.get(hop);
+}
+```
+
+A `?` that would run only sometimes (an `else if` or `while` condition, an
+`if`/`match` expression's branch, the right of `and`/`or`) is an error: bind
+the value with `let` first.
 
 ---
 
