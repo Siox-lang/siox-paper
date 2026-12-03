@@ -577,7 +577,11 @@ let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
   so is `x.to_string()` (std's `ToString`, a blanket impl: every value has
   it, a `Display` impl decides how a struct reads).
 - **Ordered maps.** `BTreeMap` and `BTreeSet` keep their keys in order, so
-  iteration reproduces run to run. Keys need `Ord`.
+  iteration reproduces run to run. Keys need `Ord`. `String` has one: by
+  character, a prefix first, as Rust's (`"" < "a" < "ab" < "b"`), so it keys
+  the ordered collections, fills a `BinaryHeap` and `sort`s. A literal
+  passed where the collection holds `String`s (`m.insert("b", 2)`) is stored
+  as one.
 - **Iteration.** `for x in c` works on every collection through
   `IntoIterator` (core, in the prelude with `Iterator`): `VecDeque` and
   `LinkedList` front to back, `BTreeSet` ascending, `BinaryHeap` in heap
