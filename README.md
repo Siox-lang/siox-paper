@@ -62,11 +62,14 @@ each part in its usual colours. From Rust: keywords purple, user types and
 generics yellow, functions, macros and directives blue, variables red, numbers
 orange, strings green, operators cyan. From VHDL: built-in hardware types
 (`Bit`, `Logic`, `unsigned`, `time`) cyan like `std_logic`, with unit suffixes
-and radix prefixes, tick attributes (`'event`, `'length`) orange italic, logic
-literals (`'0'`, `'Z'`) green. Labels are grey, so they never read as
+and radix prefixes, and logic literals (`'0'`, `'Z'`) green. Labels are grey, so they never read as
 keywords.
 
 It covers keywords and directions, word operators (`and`, `xor`, …), types,
 character literals (`'0'`), bit strings (`x"AB"`), numbers with unit suffixes
-(`10ns`), tick attributes (`clk'event`), `#[...]` directives, VHDL-style
+(`10ns`), qualified attribute reads (`clk::event`), `#[...]` directives, VHDL-style
 labels (`update: process`), macros (`assert!`), and comments.
+
+Attribute reads share the `::` path highlighting with namespace/static access;
+the lexical grammar leaves name resolution to the compiler. Apostrophes only
+delimit character literals.

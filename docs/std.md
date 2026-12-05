@@ -124,9 +124,9 @@ built-in operators; unsigned/signed get theirs **here** as `Add`/`Sub`/… impls
 the stored width), and `signed` gets a **sign-aware `impl Ord<signed> for signed`** — signed
 comparison is library source, not compiler code (`-1 < 1` on signed<8>, while
 unsigned compares unsigned); `std::math`'s `abs`/`rem`/`mod` work on both. Inside an operator impl, operands read as kernel
-words and `self'length` gives the operand's bit width. Remaining kernel
+words and `self::length` gives the operand's bit width. Remaining kernel
 territory: slices (`x[7..4]`), concatenation (`{hi, lo}`), widths, and
-literal typing; signed `Div` and arithmetic `Shr` are library source too (magnitude divide + sign restore; top-bit mask fill), built on `resize` and `self'length`.
+literal typing; signed `Div` and arithmetic `Shr` are library source too (magnitude divide + sign restore; top-bit mask fill), built on `resize` and `self::length`.
 Radix bit-string literals `x"AB"` / `o"17"` are sized `unsigned` constants,
 declared by `impl Prefix<"x", _> for unsigned` in `std::bits` (spec 3.24); a plain string
 `"0101"` covers the binary case with no prefix. A file that never imports
@@ -364,7 +364,7 @@ compares it (`==`), and has `Handle::null()` and `h.is_null()`.
 ## `std::attrs` and `core::attrs`
 
 The base metadata (spec 3.5) nearly every flow needs, each with a default so
-a read (`probe'keep`) always answers. The compiler preserves it without
+a read (`probe::keep`) always answers. The compiler preserves it without
 giving it semantics; `precedence`, which the parser does read, lives in
 `core::attrs` with `lang`:
 
@@ -394,8 +394,8 @@ rustc's, they are built into the compiler, which also owns the lint names
 Fixed-point numbers after VHDL-2008's `fixed_pkg`. The parameters are the
 format: `ufixed<W, F>` has `W` bits, `F` of them fraction, so `ufixed<8, 4>` is
 4.4 and `sfixed<16, 8>` is 8.8 two's complement. Inside, the word is indexed
-as VHDL's is (`ufixed<8, 4>` runs 3..-4), so an impl reads `self'high + 1`
-integer and `-self'low` fraction bits. Both are newtypes over `Logic[]`, like
+as VHDL's is (`ufixed<8, 4>` runs 3..-4), so an impl reads `self::high + 1`
+integer and `-self::low` fraction bits. Both are newtypes over `Logic[]`, like
 `unsigned` and `signed`.
 
 ```siox
@@ -420,7 +420,7 @@ let r: real = real(gain);                           // 2.5
 - `std::math::sqrt(x)` rounds to the nearest step (ties away from zero) and
   saturates; a negative `sfixed` gives zero, since fixed point has no NaN.
   The radicand needs `W + F + 2` bits of the 64-bit kernel word.
-- `x'integers` and `x'fractions`, type attributes, give the format: 4 and 4
+- `x::integers` and `x::fractions`, type attributes, give the format: 4 and 4
   for `ufixed<8, 4>`; an `sfixed`'s integer bits include the sign.
 - `/` keeps the format, rounding toward minus infinity as `*` does; a quotient
   by zero is zero, as for `unsigned`.
@@ -451,7 +451,7 @@ let y: ufixed<5, 2> = ufixed<5, 2>::resize(x, Overflow::Wrap, Rounding::Truncate
 IEEE-754 floating point after VHDL-2008's `float_pkg`. The parameters are the
 format: `float<W, M>` has `W` bits, `M` of them mantissa, so the exponent has
 `W - M - 1`. Inside, the word is indexed as VHDL's is — the sign at the top
-index, then `x'high` exponent bits, then `-x'low` mantissa bits.
+index, then `x::high` exponent bits, then `-x::low` mantissa bits.
 
 ```siox
 use std::float::float;
@@ -559,7 +559,7 @@ as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
 
 | type | Rust | SystemVerilog | methods |
 | ---- | ---- | ------------- | ------- |
-| `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `swap_remove`, `truncate`, `extend`, `first`, `last`, `len`, `is_empty`, `clear`, `reverse`, `join`, `to_vec`; with `T: Eq<T>` `contains`, `dedup`, `==`; with `T: Ord<T>` `sort` (stable); `v[i]`, `v'length`, `for x in v` |
+| `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `swap_remove`, `truncate`, `extend`, `first`, `last`, `len`, `is_empty`, `clear`, `reverse`, `join`, `to_vec`; with `T: Eq<T>` `contains`, `dedup`, `==`; with `T: Ord<T>` `sort` (stable); `v[i]`, `v::length`, `for x in v` |
 | `String` | `alloc::string::String` | `string` | `push`, `push_str`, `len`, `is_empty`, `clear`, `contains`, `starts_with`, `ends_with`, `trim`, `to_uppercase`/`to_lowercase` (ASCII), `replace`, `split` (a `Vec<String>`), `repeat`; `s[i]` (a `Char`), `s[a..b]` (a `String`), `==` with `String` or `Char[N]`, `{}`, `for c in s` |
 | `VecDeque<T>` | `collections::VecDeque` | queue `T q[$]` | `push_back`, `push_front`, `pop_front`, `pop_back`, `front`, `back`, `get`, `len`, `is_empty`, `clear` |
 | `BTreeMap<K, V>` | `collections::BTreeMap` | associative array | `insert`, `get`, `contains_key`, `remove`, `keys`, `values`, `len`, `is_empty`, `clear` |

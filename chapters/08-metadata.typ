@@ -30,12 +30,12 @@ impl Top {
 
     let p: Pll = { .clk = clk, .locked = l };
 
-    count = p'speed;    // the binding on p, else Pll's binding, else the default
+    count = p::speed;    // the binding on p, else Pll's binding, else the default
 }
 ```
 
 An implementation can also declare an attribute that every value of its type
-answers, such as the fixed-point formats' `x'integers` and `x'fractions`
+answers, such as the fixed-point formats' `x::integers` and `x::fractions`
 (type attributes, in the previous chapter).
 
 Because every attribute has a default, a read always has a value. Bindings

@@ -21,7 +21,7 @@ impl Register {
         }
     }
 
-    changed = q != q'old;          // a wire beside the process
+    changed = q != q::old;          // a wire beside the process
 }
 ```
 
@@ -82,8 +82,8 @@ pub trait ClockLike {
 }
 ```
 
-`clk.rising()` is defined in the standard library from `clk'event` and
-`clk'old`, the way VHDL's `rising_edge` is. There is no special clock type: any single-bit signal is a clock when an edge is taken on it, and a user
+`clk.rising()` is defined in the standard library from `clk::event` and
+`clk::old`, the way VHDL's `rising_edge` is. There is no special clock type: any single-bit signal is a clock when an edge is taken on it, and a user
 type becomes a clock by implementing `ClockLike`.
 
 Reset is ordinary logic. A synchronous reset is a test inside the clocked

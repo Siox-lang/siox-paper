@@ -19,7 +19,7 @@ describe them in the same language and simulate them together.
   must hold at every instant: a resistor states that the voltage across it is
   its resistance times the current through it; a capacitor relates current to
   the rate of change of voltage. Time derivatives and integrals are first-class
-  (`'ddt` is already reserved, and rejected by the digital compiler today).
+  (`::ddt` is already reserved, and rejected by the digital compiler today).
 - *Solvers.* The compiler collects the equations of a whole network into a
   system, and a solver integrates it over time. Solver choice, tolerances and
   step control are part of the model, and a solver that fails to converge
@@ -47,7 +47,7 @@ entity Capacitor<C: real> { p: Electrical inout, n: Electrical inout }
 
 impl<C: real> Capacitor<C> {
     let branch = p -> n;
-    branch.current == C * branch.voltage'ddt;
+    branch.current == C * branch.voltage::ddt;
 }
 ```
 

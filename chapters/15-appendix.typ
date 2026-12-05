@@ -21,18 +21,18 @@
 #table(
   columns: (auto, 1fr),
   table.hline(stroke: 0.5pt),
-  [`x'event`], [`x` changed in this delta cycle],
-  [`x'old`], [`x`'s value before the change],
-  [`x'length`], [number of elements],
-  [`x'left`, `x'right`], [the declared bounds, in written order],
-  [`x'high`, `x'low`], [the larger and smaller bound],
-  [`x'ascending`], [whether the declared range counts up],
-  [`x'range`], [the declared range, for iteration: `for i in x'range`],
-  [`x'name`], [a declared attribute: the bound value, or the default],
-  [`x'integers` …], [a type attribute its implementation declares, such as the fixed formats' `'integers` and `'fractions`],
+  [`x::event`], [`x` changed in this delta cycle],
+  [`x::old`], [`x`'s value before the change],
+  [`x::length`], [number of elements],
+  [`x::left`, `x::right`], [the declared bounds, in written order],
+  [`x::high`, `x::low`], [the larger and smaller bound],
+  [`x::ascending`], [whether the declared range counts up],
+  [`x::range`], [the declared range, for iteration: `for i in x::range`],
+  [`x::name`], [a declared attribute: the bound value, or the default],
+  [`x::integers` …], [a type attribute its implementation declares, such as the fixed formats' `::integers` and `::fractions`],
 )
 
-`'ddt` is reserved for Phase 2 and is an error today.
+`::ddt` is reserved for Phase 2 and is an error today.
 
 == Directives
 

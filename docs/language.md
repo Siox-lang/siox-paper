@@ -106,7 +106,7 @@ precise reference.
   a `process` (`count = value;`) is its own concurrent driver. A `process { … }`
   runs concurrently with every other process, while the statements inside it
   execute in source order. Event control is still inferred from expressions
-  such as `clk.rising()`, `x'event`, and `x'old`.
+  such as `clk.rising()`, `x::event`, and `x::old`.
 - **Nine-value logic.** `Logic` is the full **IEEE 1076-2019** `std_ulogic`
   value set — `'U','X','0','1','Z','W','L','H','-'` — with the `std_logic_1164`
   `and`/`or`/`not`/`xor`/… truth tables and `resolved` parallel-driver
@@ -159,9 +159,9 @@ precise reference.
   are built by composition. A nominal newtype over `T[]` forwards constrained
   blanket implementations declared for its array base.
 - Declarative attributes: declared `attr keep: Bool for let = false;`, bound
-  `attr keep for probe = true;`, read `probe'keep`, including type-targeted
+  `attr keep for probe = true;`, read `probe::keep`, including type-targeted
   ones. `#[…]` is only for compiler directives (`#[test]`).
-- System attributes for metadata: `x'length`, range bounds `x'high`/`x'low`/`x'left`/`x'right`/`x'ascending`.
+- System attributes for metadata: `x::length`, range bounds `x::high`/`x::low`/`x::left`/`x::right`/`x::ascending`.
 
 ### Diagnostics
 
@@ -253,13 +253,10 @@ attr
     compiler directive (`#[test]`)
 
 ::
-    module/type paths, enum variants, and associated items
-
-'
-    language/system and metadata attributes
+    module/type paths, enum variants, static members, and attributes
 
 .
-    member/field access
+    instance fields and methods
 
 =
     declaration initialization, assignment, connection, or update depending on context
@@ -680,14 +677,14 @@ type Pair<T> = Packet<T>;              // a generic alias
   `float[8..-23]` written by hand is an error that names them — so `[...]`
   keeps meaning an array's size or range. Impls are written once for the
   family (`impl Mul<float, float> for float`) and read the range through
-  `self'high`/`self'low`. A base sized by a width (`struct Word<N:
+  `self::high`/`self::low`. A base sized by a width (`struct Word<N:
   integer>(Logic[N])`) keeps the ordinary generic meaning.
 - A call's explicit generic arguments may be values as well as types, as a
   type's may: `float<32, 23>(1.5)`, `read<String>(path)`.
 - An applied type heads a path to its associated functions, and is their
   `Self`: in `ufixed<6, 2>::resize(x, Overflow::Wrap, Rounding::Truncate)`,
-  `Self'high`/`Self'low` inside `resize` describe `ufixed<6, 2>`, while the
-  parameter's own attributes (`value'low`) describe the argument. A result
+  `Self::high`/`Self::low` inside `resize` describe `ufixed<6, 2>`, while the
+  parameter's own attributes (`value::low`) describe the argument. A result
   declared as the bare family (`-> ufixed`) or `Self` is that applied type.
 - Operators never need an import: `a + b` finds its `impl Add<…>` through
   the operand's type (§3.25). Every module reached by any `use` form
@@ -702,14 +699,13 @@ In Phase 2 analogue, local paths will use `let`, not an import or alias.
 
 ### 3.5 `attr` declares, binds and reads metadata
 
-Metadata is a declaration and a binding, both spelled with `attr`, and is read
-back with the tick:
+Metadata is declared and bound with `attr`, and read with `::`:
 
 ```text
 attr <name>: <Type> for <targets> = <default>;   // declaration
 attr <name> for <object> = <value>;              // binding, named
 attr <name> = <value>;                           // binding, enclosing item
-<object>'<name>                                  // read
+<object>::<name>                                 // read
 ```
 
 Only a declaration has `: Type`, and only a declaration may be `pub`. An
@@ -762,29 +758,29 @@ impl Top {
 }
 ```
 
-**Reads.** `object'name` reads an attribute of a `let`, port, instance or
+**Reads.** `object::name` reads an attribute of a `let`, port, instance or
 entity. It answers with the binding on that object, else (for an instance) the
 binding on its entity, else the declared default, so a read of a declared
 attribute is total. A read with none of the three is `E-P031`; a declaration
 without a default is still legal for attributes nobody reads. Bindings are
 elaboration-time constants: a read folds to its value before name resolution,
-so `if p'external_clock { ... }` costs nothing at run time. A declared
+so `if p::external_clock { ... }` costs nothing at run time. A declared
 attribute may not take a system attribute's name (`length`, `event`, …),
-so `x'length` keeps its meaning.
+so `x::length` keeps its meaning.
 
 **Type attributes.** An implementation may declare an attribute that every
 value of its type answers, written in terms of `self`:
 
 ```siox
 impl ufixed {
-    pub attr integers: integer = self'high + 1;    // x'integers
-    pub attr fractions: integer = 0 - self'low;    // x'fractions
+    pub attr integers: integer = self::high + 1;    // x::integers
+    pub attr fractions: integer = 0 - self::low;    // x::fractions
 }
 ```
 
-`x'integers` reads it for any `ufixed` `x`, and `Self'integers` inside the
+`x::integers` reads it for any `ufixed` `x`, and `Self::integers` inside the
 type's implementations (`ufixed<6, 2>::resize` reads its target's format so).
-A type attribute is a **shape fact**, a constant as `x'high` is: its value may
+A type attribute is a **shape fact**, a constant as `x::high` is: its value may
 read only `self`'s attributes (system ones, or other type attributes),
 constants, and arithmetic or free functions over them, never the value
 itself. A computation on the value is a method. It may not take a system or a
@@ -1214,21 +1210,29 @@ the value with `let` first.
 
 ### 3.9 Digital system attributes exist on every digital/discrete value
 
-Attributes use a VHDL-style **tick** `'`, distinct from the other two
-selectors — one sigil, one job:
+The language has two accessors:
 
-- `.` — values: field access and method calls (`pkt.data`, `clk.rising()`)
-- `::` — types & modules: paths, enum variants, associated items, bus views
-  (`std::logic::Bit`, `Color::Red`, `Stream<T>::Source`)
-- `'` — attributes (`sig'event`, `x'length`)
+- `.` — instance values and methods (`pkt.data`, `clk.rising()`).
+- `::` — modules, types, static members and attributes
+  (`std::logic::Bit`, `Color::Red`, `Stream<T>::Source`, `sig::event`, `x::length`).
 
-The tick is unambiguous against a character literal by shape: `'0'`/`'X'`
-(quote · one symbol · quote) is a literal; `'event`/`'length` is an attribute
-(no attribute name is a single character). Every digital/discrete value has:
+An attribute is not necessarily compile-time: `sig::event` reads current
+simulation activity. Namespace members and enum variants retain their ordinary
+meaning; name resolution distinguishes them from attribute reads. A declared
+type attribute cannot collide with another inherent member of the same type.
+For attribute reads, local value bindings shadow module qualifiers, including `self`:
+inside a method, `self::width` reads an attribute, not a module constant.
+Use the module's name for a module constant there, or `Self::name` for a
+static member of the implementing type.
+Implicit field names do not hide type qualifiers; write `self.field::length`
+to read an attribute of a field whose name also denotes a type.
+Apostrophes are only character-literal delimiters (`'0'`, `'X'`); the former
+`sig'event` attribute spelling is rejected. Range and slice syntax is unchanged.
+Every digital/discrete value has:
 
 ```siox
-x'event
-x'old
+x::event
+x::old
 ```
 
 This includes:
@@ -1245,21 +1249,21 @@ This includes:
 Meaning:
 
 ```text
-x'event
+x::event
     true if x changed value during the current simulation step/delta cycle
 
-x'old
+x::old
     value of x before the current update/event
 ```
 
 Enum example:
 
 ```siox
-if state'event {
+if state::event {
     changed = '1';
 }
 
-if state'old == State::Idle and state == State::Start {
+if state::old == State::Idle and state == State::Start {
     started = '1';
 }
 ```
@@ -1274,11 +1278,11 @@ struct Packet {
 
 let p: Packet;
 
-if p'event {
+if p::event {
     packet_changed = '1';
 }
 
-if p'old.valid == '0' and p.valid == '1' {
+if p::old.valid == '0' and p.valid == '1' {
     packet_became_valid = '1';
 }
 ```
@@ -1324,15 +1328,15 @@ let byte: unsigned<8> = { hi_nibble, lo_nibble };  // hi occupies bits 7..4
 For structs:
 
 ```text
-p'event = any field changed
-p'old   = previous full struct value
+p::event = any field changed
+p::old   = previous full struct value
 ```
 
 For arrays:
 
 ```text
-array'event = any element changed
-array'old   = previous full array value
+array::event = any element changed
+array::old   = previous full array value
 ```
 
 ---
@@ -1356,15 +1360,15 @@ trait ClockLike {
 
 impl ClockLike for Logic {
     fn rising() -> Bool {
-        return self'event and self'old == '0' and self == '1';
+        return self::event and self::old == '0' and self == '1';
     }
 
     fn falling() -> Bool {
-        return self'event and self'old == '1' and self == '0';
+        return self::event and self::old == '1' and self == '0';
     }
 
     fn edge() -> Bool {
-        return self'event;
+        return self::event;
     }
 }
 ```
@@ -1379,7 +1383,7 @@ if clk.rising() {
 }
 ```
 
-The compiler recognizes that `clk.rising()` depends on `clk'event`, so the block is event-controlled.
+The compiler recognizes that `clk.rising()` depends on `clk::event`, so the block is event-controlled.
 
 ---
 
@@ -1401,7 +1405,7 @@ impl Register {
         }
     }
 
-    changed = q != q'old;  // concurrent assignment, outside the process
+    changed = q != q::old;  // concurrent assignment, outside the process
 }
 ```
 
@@ -1445,7 +1449,7 @@ process {
 }
 ```
 
-is event-controlled because the condition depends on `clk'event`.
+is event-controlled because the condition depends on `clk::event`.
 
 This process:
 
@@ -1878,7 +1882,7 @@ integer  →  unsigned / signed  →  ufixed / sfixed  →  float<W, M>  →  re
 - **A promotion is the constructor**: an operand becomes `T(x)` through std's
   `impl From<S> for T`. The promoted format holds every value of the
   operand's, so the impl takes its exact path, chosen on formats alone
-  (`Self'low <= value'low`, a constant condition that hardware folds): it
+  (`Self::low <= value::low`, a constant condition that hardware folds): it
   only shifts a binary point and extends a sign, with no rounding or
   saturation, so a promotion below `float` is wiring. Into `float` it
   normalizes, rounding to nearest even where the format cannot hold the
@@ -2372,9 +2376,9 @@ an unpacked array keeps its element order:
 
 ```siox
 let down: unsigned<7..0>;
-down[..4]   // down'left..4  = 7..4
-down[3..]   // 3..down'right = 3..0
-down[..]    // down'left..down'right = 7..0, which is `down`
+down[..4]   // down::left..4  = 7..4
+down[3..]   // 3..down::right = 3..0
+down[..]    // down::left..down::right = 7..0, which is `down`
 
 let v: unsigned<8>;      // 0..7
 v[..4]      // bits 4 down to 0: the low five bits, in order
@@ -2407,7 +2411,7 @@ impl IndexAssign<Self, Self> for Cursor { /* index and value are Cursor */ }
 (VHDL's `range <>` box):
 
 ```siox
-fn count(text: Char[]) -> integer { return text'length; }  // the argument supplies the range
+fn count(text: Char[]) -> integer { return text::length; }  // the argument supplies the range
 s: Char[5] in,                                             // a sized use: Char[5]
 ```
 
@@ -2484,8 +2488,8 @@ classification.
 through VHDL-style attributes (elaboration-time constants). There is one count
 attribute — `'length` — because for a flat vector the element count *is* the
 bit width; the older separate `::len`/`::width` pair collapses into it (an array
-*of* vectors distinguishes them: `tab'length` counts elements,
-`tab[0]'length` the bits of one).
+*of* vectors distinguishes them: `tab::length` counts elements,
+`tab[0]::length` the bits of one).
 
 ```siox
 let data: Logic[31..0];
@@ -2493,12 +2497,12 @@ let data: Logic[31..0];
 
 | attribute | value | meaning |
 | --------- | ----- | ------- |
-| `data'left`      | 31    | first declared bound |
-| `data'right`     | 0     | second declared bound |
-| `data'high`      | 31    | `max(left, right)` — the MSB index |
-| `data'low`       | 0     | `min(left, right)` — the LSB index |
-| `data'length`    | 32    | element count (= bit width for a flat vector) |
-| `data'ascending` | false | direction: `true` for `[0..N]` (`to`), `false` for `[N..0]` (`downto`) |
+| `data::left`      | 31    | first declared bound |
+| `data::right`     | 0     | second declared bound |
+| `data::high`      | 31    | `max(left, right)` — the MSB index |
+| `data::low`       | 0     | `min(left, right)` — the LSB index |
+| `data::length`    | 32    | element count (= bit width for a flat vector) |
+| `data::ascending` | false | direction: `true` for `[0..N]` (`to`), `false` for `[N..0]` (`downto`) |
 
 Direction is preserved from the declaration: a written range keeps its order
 (`Logic[7..0]` is descending, `ascending == false`), while a width-only
@@ -2683,8 +2687,8 @@ width, so `unsigned<128>(1) << 64` remains a valid cross-word shift.
 **An operator keeps its receiver's format.** When an impl returns its own
 receiver type, the result has the receiver's declared index range as well as
 its width: `(a + b) * c` on `ufixed<8, 4>` operands is still a
-`ufixed<8, 4>`, so a body applied to it can read `self'low`. Inside an impl,
-`self'left`, `'right`, `'high`, `'low` and `'length` describe the operand
+`ufixed<8, 4>`, so a body applied to it can read `self::low`. Inside an impl,
+`self::left`, `'right`, `'high`, `'low` and `'length` describe the operand
 actually passed.
 
 **Reserved symbols cannot be overloaded.** The grammar owns `=`, `::`, `:`,
@@ -2980,14 +2984,14 @@ always visible at the site.
 `T<args>(x)` for a family shaped by its parameters (§3.4) — is the kernel's
 raw resize (`unsigned<16>(x)`) unless the family declares
 `impl From<S> for T` for the argument's type: then it calls that impl, whose
-body reads the format being built as **`Self'left`, `'right`, `'high`, `'low`
+body reads the format being built as **`Self::left`, `'right`, `'high`, `'low`
 and `'length`**, VHDL's type attributes. That is how `std::fixed` and
 `std::float` construct a number in any format without a separate conversion
 function:
 
 ```siox
 impl From<real> for float {
-    static fn from(value: real) -> float { return float_word(value, Self'high, 0 - Self'low); }
+    static fn from(value: real) -> float { return float_word(value, Self::high, 0 - Self::low); }
 }
 
 let x: float<32, 23> = float<32, 23>(1.5);   // IEEE binary32 1.5
@@ -3104,7 +3108,7 @@ impl Cpu {
   remaining arguments, zero or more. In the body, `for macro $x in $xs { … }`
   repeats its contents once per argument, `for macro $x in $xs join T { … }`
   puts the token `T` between repetitions, `$xs` forwards the arguments
-  separated by commas, and `$xs'length` is their count:
+  separated by commas, and `$xs::length` is their count:
 
   ```siox
   macro all($cs: expr...) { for macro $c in $cs { assert!($c); } }
@@ -3377,26 +3381,26 @@ Implement:
 Digital/discrete values support:
 
 ```siox
-x'event
-x'old
+x::event
+x::old
 ```
 
 Range-like values support:
 
 ```siox
-x'length
-x'high
-x'low
-x'left
-x'right
-x'ascending
+x::length
+x::high
+x::low
+x::left
+x::right
+x::ascending
 x'direction
 ```
 
 Analogue attributes are not part of Phase 1:
 
 ```siox
-x'ddt // invalid in Phase 1
+x::ddt // invalid in Phase 1
 ```
 
 ### Endgoal
@@ -3509,7 +3513,7 @@ Sequential assignment:
 OnEvent(event_condition): next(signal) = expression
 ```
 
-`x'event` and `x'old` should become explicit IR operations.
+`x::event` and `x::old` should become explicit IR operations.
 
 Example:
 
@@ -3586,32 +3590,32 @@ Simulate Phase 1 digital designs.
 For every digital value:
 
 ```text
-x'old = value of x before the current committed change
+x::old = value of x before the current committed change
 x      = current value after the committed change
 ```
 
 ### `'event` rule
 
 ```text
-x'event = true in the delta cycle where x changed
+x::event = true in the delta cycle where x changed
 ```
 
 For structs:
 
 ```text
-struct'event = any field changed
+struct::event = any field changed
 ```
 
 For arrays:
 
 ```text
-array'event = any element changed
+array::event = any element changed
 ```
 
 For enums:
 
 ```text
-enum'event = variant changed
+enum::event = variant changed
 ```
 
 ### Endgoal
@@ -3800,10 +3804,10 @@ size is set in its body, by the sized `let` it returns
 In hardware, a function call becomes combinational logic, so its body is
 evaluated as values. It may contain `let`s, reassignment of its own locals,
 `if`/`match` and `return`, and `for` loops whose bounds are constant once
-the arguments' shapes are known (`for k in 0..v'length - 1`), as a VHDL
+the arguments' shapes are known (`for k in 0..v::length - 1`), as a VHDL
 function's variables and loops are. A loop unrolls; an `if` without a
 `return` becomes a select per variable it assigns. A write to one element of
-a local at a constant index (`r[v'low + k] = v[v'high - k];`), or to a
+a local at a constant index (`r[v::low + k] = v[v::high - k];`), or to a
 constant slice of an array local (`r[3..0] = v;`), replaces those elements.
 An element holds whatever value of its enum is written, `'X'` as much
 as `'1'`: as in VHDL, a metavalue means something only to a resolution
@@ -3969,8 +3973,8 @@ values. So an index loop over an `N`-element array runs to `N-1`:
 ```siox
 let acc: unsigned<8> = 0;
 for x in xs { acc = acc + x; }          // element iteration (no bounds needed)
-for i in 0..xs'length - 1 { acc = acc + xs[i]; }   // 0,1,...,length-1
-for i in xs'length - 1..0 { acc = acc + xs[i]; }   // same, high index first
+for i in 0..xs::length - 1 { acc = acc + xs[i]; }   // 0,1,...,length-1
+for i in xs::length - 1..0 { acc = acc + xs[i]; }   // same, high index first
 ```
 
 For edge/level-driven stimulus in asynchronous external testbenches, `await` waits
