@@ -568,10 +568,10 @@ as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
 | `LinkedList<T>` | `collections::LinkedList` | | over a `VecDeque`: Rust's list API |
 
 ```siox
-use std::collections::{BTreeMap, VecDeque};   // `Vec` and `String` are in the prelude
+use std::collections::{BTreeMap, VecDeque};   // `Vec`, `vec!` and `String` are in the prelude
 
-let names: Vec<String>;
-names.push("alu");
+let names: Vec<String> = vec!["alu"];
+let sizes: Vec<integer> = vec![8, 16, 32];
 let seen: BTreeMap<integer, String>;
 seen.insert(3, format!("{}-{}", names[0], 3));
 let queue: VecDeque<integer>;
@@ -580,6 +580,9 @@ let next: Option<integer> = queue.pop_front();   // Some(1)
 let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
 ```
 
+- **`vec![a, b, c]`** is a vector of its elements, as Rust's `vec!`, and
+  `vec![]` the empty one: it expands to the array literal, which a `Vec`
+  stored from takes as its elements.
 - **Text.** A `Char[N]` or literal assigns into a `String`, never the reverse.
   `format!("..", args)` is the text `print!` would write, as a `String`, and
   so is `x.to_string()` (std's `ToString`, a blanket impl: every value has
