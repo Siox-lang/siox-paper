@@ -1,8 +1,5 @@
 # The siox standard library
 
-> Target picture + build order: [proposals/std-buildout.md](proposals/std-buildout.md).
-
-
 The standard library lives in `std/` as ordinary siox source, loaded
 transitively from `--std <dir>` (default `./std`): `use std::logic::{...}`
 parses `<dir>/logic.siox`, and imports bind to real `pub` declarations (a
@@ -529,8 +526,9 @@ m * m.transpose()  // a Matrix<integer, 2, 2>: [[14, 32], [32, 77]]
   the matrix-vector product; `scale` multiplies every element.
 - Results are exact in `T`'s arithmetic: an `unsigned` wraps, an `integer`
   errors on overflow, a `float` rounds per operation.
-- They simulate in testbenches. Hardware lowering of generic struct methods
-  is the next step.
+- They work in testbenches and hardware alike: a generic impl's methods and
+  operators inline with its parameters written in, read off the receiver's
+  and arguments' written types (`T` as `unsigned<8>`, `N` as 2).
 
 ## `std::sync`
 
@@ -663,6 +661,11 @@ let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
 - **Vector metavalues propagate** through storage, logical operations,
   arithmetic poisoning, comparisons, port connections, and wide values. The
   companion representation scales beyond one ABI word.
+- **Std is the vendor-independent base.** Memories, FIFOs, streams, bus
+  protocols, scoreboards and vendor primitives belong to IP/project
+  libraries; vendor-specific metadata to vendor packages. A source-defined
+  helper is not thereby synthesizable: the target query that will reject
+  runtime-only operations at elaboration is separate work.
 - **Reusable hardware models remain intentionally small.** Counters,
   synchronizers, memories, FIFOs, and stream adapters are the next library
   build-out, tracked on [the project board](https://github.com/orgs/Siox-lang/projects/1) (Area: std).
