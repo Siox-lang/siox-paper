@@ -157,7 +157,10 @@ precise reference.
   new identity, with the derivation conversion synthesised automatically.
   Derivation never adds members or generally inherits behaviour; bigger types
   are built by composition. A nominal newtype over `T[]` forwards constrained
-  blanket implementations declared for its array base.
+  blanket implementations declared for its array base. A newtype over an
+  array of its *own* type parameter (`struct Vector<T, N: integer>(T[N])`)
+  is no packed vector: it is a struct of one position, `.0`, holding the
+  array, as a tuple struct holds its positions.
 - Declarative attributes: declared `attr keep: Bool for let = false;`, bound
   `attr keep for probe = true;`, read `probe::keep`, including type-targeted
   ones. `#[…]` is only for compiler directives (`#[test]`).

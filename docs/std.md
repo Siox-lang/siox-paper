@@ -70,7 +70,7 @@ is a documented shim, and the declaration here is canonical.
 | `std::sync`   | (vendor CDC macros)              | `Sync2`, `ResetSync`, `EdgeDetect`, `PulseSync` |
 | `std::fixed`  | ieee.fixed_pkg                   | `ufixed<W, F>`, `sfixed<W, F>` (W bits, F of them fraction), constructors from `real`/`integer` (`ufixed<8, 4>(2.5)`), `real(x)` |
 | `std::float`  | ieee.float_pkg                   | `float<W, M>` (`float<32, 23>` is binary32), constructors from `real`/`integer` (`float<32, 23>(1.5)`), `real(x)`, `+ - * /`, `std::math::sqrt`, comparisons, fixed-point conversions, `is_nan` … |
-| `std::linalg` | (none; VHDL-2008 has no package)  | `Vector<T, N>`, `Matrix<T, R, C>` over any number type: `+`, `-`, `scale`, `dot`, `transpose`, `apply`, `*` |
+| `std::linalg` | (none; VHDL-2008 has no package)  | `Vector<T, N>`, `Matrix<T, R, C>`, `Tensor<T, P, R, C>` over any number type: array conversions, `[]`, `+`, `-`, `scale`, `dot`, `transpose`, `apply`, `*` |
 | `std::ffi`    | (foreign interfaces)             | C scalar types for `extern "C"` signatures: `c_int`, `c_uint`, `c_long`, `c_float`, … |
 | `std::fs`     | textio / impure host I/O         | typed `read<T>` construction and `exists` fixture probes |
 | `std::attrs`  | (attributes; VHDL has none)      | base metadata: `keep`, `top`, `clock`, `library`, `name` |
@@ -502,33 +502,44 @@ let v: real = real(r);
 
 ## `std::linalg`
 
-Vectors and matrices over any number type `T` with `+`, `-` and `*`
-(`integer`, `real`, `unsigned`, `sfixed`, `float`, ...). Both are ordinary
-structs over arrays; the sizes are value parameters.
+Vectors, matrices and 3-D tensors over any number type `T` with `+`, `-`
+and `*` (`integer`, `real`, `unsigned`, `sfixed`, `float`, ...). Each is a
+newtype over an array; the sizes are value parameters.
 
 ```siox
-use std::linalg::{Vector, Matrix};
+use std::linalg::{Vector, Matrix, Tensor};
 
-let a: Vector<integer, 3> = Vector { .e = [1, 2, 3] };
-let m: Matrix<integer, 2, 3> = Matrix { .m = [[1, 2, 3], [4, 5, 6]] };
+let a: Vector<integer, 3> = [1, 2, 3];                   // implicit
+let b: Vector<integer, 3> = Vector<integer, 3>([4, 5, 6]); // From
+let m: Matrix<integer, 2, 3> = [[1, 2, 3], [4, 5, 6]];
 a + a              // [2, 4, 6]; also `-`
-a.dot(a)           // 14
+a.dot(b)           // 32
 a.scale(2)         // [2, 4, 6]
 a[2]               // 3, through `Index`
+m[1]               // [4, 5, 6], a row; m[1][2] is 6
 m.transpose()      // a Matrix<integer, 3, 2>
 m.apply(a)         // a Vector<integer, 2>: [14, 32]
 m * m.transpose()  // a Matrix<integer, 2, 2>: [[14, 32], [32, 77]]
+a.0[0] = 9;        // `.0` is the array itself
 ```
 
-- `Vector<T, N>` holds `e: T[N]`; `Matrix<T, R, C>` holds `R` rows of `C`
-  numbers, `m: T[C][R]`, read `m.m[r][c]`.
+- `struct Vector<T, N: integer>(T[N])`; `struct Matrix<T, R: integer, C:
+  integer>(T[C][R])`, `R` rows of `C` numbers; `struct Tensor<T, P: integer,
+  R: integer, C: integer>(T[C][R][P])`, `P` planes of `R x C`, read
+  `t[p][r][c]`, with `+`, `-` and `scale`.
+- An array converts into its type implicitly where the type is known (a
+  `let`, an assignment, an argument), or explicitly through `From`.
+- `[]` reads through `Index` (`m[r]` is a row, `t[p]` a plane); writes go
+  through the array, `m.0[r][c] = x`.
 - `*` is the matrix product: `R x K` times `K x C` is `R x C`. `apply` is
   the matrix-vector product; `scale` multiplies every element.
 - Results are exact in `T`'s arithmetic: an `unsigned` wraps, an `integer`
   errors on overflow, a `float` rounds per operation.
 - They work in testbenches and hardware alike: a generic impl's methods and
   operators inline with its parameters written in, read off the receiver's
-  and arguments' written types (`T` as `unsigned<8>`, `N` as 2).
+  and arguments' written types (`T` as `unsigned<8>`, `N` as 2). In
+  hardware an entity-body constant (`let m: Matrix<..> = [[..]];`) is folded
+  like any other.
 
 ## `std::sync`
 
