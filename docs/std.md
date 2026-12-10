@@ -73,6 +73,7 @@ is a documented shim, and the declaration here is canonical.
 | `std::sync`   | (vendor CDC macros)              | `Sync2`, `ResetSync`, `EdgeDetect`, `PulseSync` |
 | `std::fixed`  | ieee.fixed_pkg                   | `ufixed<W, F>`, `sfixed<W, F>` (W bits, F of them fraction), constructors from `real`/`integer` (`ufixed<8, 4>(2.5)`), `real(x)` |
 | `std::float`  | ieee.float_pkg                   | `float<W, M>` (`float<32, 23>` is binary32), constructors from `real`/`integer` (`float<32, 23>(1.5)`), `real(x)`, `+ - * /`, `std::math::sqrt`, comparisons, fixed-point conversions, `is_nan` … |
+| `std::linalg` | (none; VHDL-2008 has no package)  | `Vector<T, N>`, `Matrix<T, R, C>` over any number type: `+`, `-`, `scale`, `dot`, `transpose`, `apply`, `*` |
 | `std::ffi`    | (foreign interfaces)             | C scalar types for `extern "C"` signatures: `c_int`, `c_uint`, `c_long`, `c_float`, … |
 | `std::fs`     | textio / impure host I/O         | typed `read<T>` construction and `exists` fixture probes |
 | `std::attrs`  | (attributes; VHDL has none)      | base metadata: `keep`, `top`, `clock`, `library`, `name` |
@@ -501,6 +502,35 @@ let v: real = real(r);
 - `*`, `/` and `sqrt` work in the 64-bit kernel word, so they hold for formats
   with up to 28 mantissa bits (binary16, bfloat16, binary32); binary64 needs
   wider kernel arithmetic.
+
+## `std::linalg`
+
+Vectors and matrices over any number type `T` with `+`, `-` and `*`
+(`integer`, `real`, `unsigned`, `sfixed`, `float`, ...). Both are ordinary
+structs over arrays; the sizes are value parameters.
+
+```siox
+use std::linalg::{Vector, Matrix};
+
+let a: Vector<integer, 3> = Vector { .e = [1, 2, 3] };
+let m: Matrix<integer, 2, 3> = Matrix { .m = [[1, 2, 3], [4, 5, 6]] };
+a + a              // [2, 4, 6]; also `-`
+a.dot(a)           // 14
+a.scale(2)         // [2, 4, 6]
+a[2]               // 3, through `Index`
+m.transpose()      // a Matrix<integer, 3, 2>
+m.apply(a)         // a Vector<integer, 2>: [14, 32]
+m * m.transpose()  // a Matrix<integer, 2, 2>: [[14, 32], [32, 77]]
+```
+
+- `Vector<T, N>` holds `e: T[N]`; `Matrix<T, R, C>` holds `R` rows of `C`
+  numbers, `m: T[C][R]`, read `m.m[r][c]`.
+- `*` is the matrix product: `R x K` times `K x C` is `R x C`. `apply` is
+  the matrix-vector product; `scale` multiplies every element.
+- Results are exact in `T`'s arithmetic: an `unsigned` wraps, an `integer`
+  errors on overflow, a `float` rounds per operation.
+- They simulate in testbenches. Hardware lowering of generic struct methods
+  is the next step.
 
 ## `std::sync`
 
