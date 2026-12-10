@@ -452,6 +452,28 @@ around it (0 for a call in handwritten source), so a view can walk a nested
 expansion back to the call the user wrote. An argument a body substitutes twice
 is expanded once per copy.
 
+### Build-tool queries
+
+Package tools such as Wafer (the separate Cargo-like tool) ask the compiler
+for host facts and input sets instead of guessing them, in the style of
+rustc's `-vV`, `--print` and `--emit dep-info`:
+
+```bash
+sioxc -vV                                # version; host triple and LLVM version
+sioxc --print target-triple,cfg          # native target; one cfg fact per line
+sioxc --print linker,linker-env          # link driver path; names of env vars it reads
+sioxc design.siox --test --print file-names   # default artifact filename (file need not exist)
+sioxc design.siox --test -o t --dep-info t.d  # build and write a Make dependency rule
+```
+
+`--print` is read-only: it reads no source and writes no artifact, and a
+failing query prints nothing partial. `linker-env` lists variable *names*
+only, never their values. `--dep-info` writes one Make rule, atomically and
+only after a successful compile, listing every source file the compilation
+loaded (entry, imported modules and std) plus, for `--test`, every file the
+native linker actually read, including `--link` objects. Paths are absolute;
+characters Make cannot represent are rejected rather than altered.
+
 `Emit::Metadata`, `Source`, `Tokens`, `Ast`, `Tree`, and `Ir` work in the
 frontend-only build. `Emit::LlvmIr`, `Object`, and `TestExecutable` return a
 backend-unavailable `CompileFailure` unless the `llvm` feature is enabled.
