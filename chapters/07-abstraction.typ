@@ -37,7 +37,7 @@ element's behaviour to every array of it:
 impl<T: Resolve> Resolve for T[] {
     fn resolve(rhs: T[]) -> T[] {
         let result: T[] = self;
-        for i in self'range { result[i] = self[i].resolve(rhs[i]); }
+        for i in self::range { result[i] = self[i].resolve(rhs[i]); }
         return result;
     }
 }
@@ -176,12 +176,12 @@ answers, written in terms of `self`'s shape:
 
 ```siox
 impl ufixed {
-    pub attr integers: integer = self'high + 1;    // x'integers
-    pub attr fractions: integer = 0 - self'low;    // x'fractions
+    pub attr integers: integer = self::high + 1;    // x::integers
+    pub attr fractions: integer = 0 - self::low;    // x::fractions
 }
 ```
 
-A type attribute is a constant, as `x'high` is: it reads only shape (system
+A type attribute is a constant, as `x::high` is: it reads only shape (system
 attributes, constants and functions over them), never the value. It is how the
 library states the per-type facts VHDL leaves to `'high`/`'low` arithmetic, and
 a format reads its target's through a qualified call, `ufixed<6, 2>::resize(x)`.

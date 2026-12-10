@@ -17,7 +17,6 @@ contexts:
     - include: strings
     - include: chars
     - include: numbers
-    - include: attributes
     - include: labels
     - include: views
     - include: keywords
@@ -76,8 +75,8 @@ contexts:
       scope: punctuation.definition.string.end.siox
       pop: true
 
-  # A character literal is one symbol between ticks: `'0'`, `'Z'`, `'é'`,
-  # `'\n'`. It is matched before attributes so `'0'` is never `'0`.
+  # A character literal is one symbol between quotes: `'0'`, `'Z'`, `'é'`,
+  # `'\n'`. Escapes count as one character.
   chars:
     - match: "'(?:\\\\.|[^'\\\\])'"
       scope: constant.character.siox
@@ -94,13 +93,6 @@ contexts:
       scope: constant.numeric.integer.siox
       captures:
         1: storage.type.numeric.suffix.siox
-
-  # `clk'event`, `x'old`, `data'length`, `probe'keep`.
-  attributes:
-    - match: "(')({{ident}})"
-      captures:
-        1: punctuation.accessor.tick.siox
-        2: entity.other.attribute-name.siox
 
   # VHDL-style labels: `update: process`, `stages: for`, `sum: y = ..`.
   # A label is an identifier and a single `:` at the start of a statement.
@@ -183,7 +175,8 @@ contexts:
     - match: '\b({{ident}})(?=\s*\()'
       scope: variable.function.siox
 
-  # `std::logic::Bit`: a lower-case segment before `::` names a module.
+  # Qualified access uses :: for namespaces, static members and attributes.
+  # This lexical grammar leaves their semantic distinction to the compiler.
   namespaces:
     - match: '\b([a-z_][A-Za-z0-9_]*)(?=::)'
       scope: entity.name.namespace.siox

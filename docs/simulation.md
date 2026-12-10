@@ -26,7 +26,7 @@ per-signal `event` flags):
    changes; a non-converging loop is caught and warned, not hung).
 2. Snapshot the settled values and mark `event[i]` where `cur != old`.
 3. Fire event blocks—each computes its next state from the **pre-commit**
-   values (so `x'old` and same-cycle reads see the value before the edge).
+   values (so `x::old` and same-cycle reads see the value before the edge).
 4. Commit next-state writes, advance `old` to the snapshot, and start another
    delta if the commit or a derived connection changed anything.
 
@@ -127,7 +127,7 @@ Indexing an element reconstructs the full scalar `Logic`, and copies, ports,
 muxes and driver literals propagate both planes. Every write to a value that
 has a companion produces a source-ordered companion write as well; a clean
 override writes zero to that plane instead of leaving an earlier metavalue
-behind. Temporal reads also stay paired (`v'old` reads `v$meta'old`), including
+behind. Temporal reads also stay paired (`v::old` reads `v$meta::old`), including
 clocked next-state updates.
 
 The meaning of those planes comes from `std::logic::LogicEncoding`, not enum

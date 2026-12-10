@@ -1088,9 +1088,11 @@ reporting glob ambiguity where a name is used. Imported variants keep the
 when needed, and generic aliases are substituted away. It also resolves the
 position types of a tuple `let` written through an alias
 (`let (q, r): Pair<A, B> = e;`), which the parser can only mark.
-The binding pass `syntax::attributes::attach` then runs just before resolution: it copies each `attr … for … = …;` binding onto its
+Name resolution classifies qualified accesses as namespace members or attributes
+and normalizes attribute reads into the existing attribute AST representation.
+The binding pass `syntax::attributes::attach` then copies each `attr … for … = …;` binding onto its
 target as an applied attribute (the form later stages read) and folds each
-`x'name` read of a declared attribute into its bound or default value.
+`x::name` read of a declared attribute into its bound or default value.
 The compiler's own declarations live in `core`, compiled into `sioxc` and
 loaded with `core::prelude` into every compilation; [std.md](std.md) documents
 the exported surface.

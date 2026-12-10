@@ -567,6 +567,12 @@ only the ambiguity about which prose is authoritative.
 
 ### 15. Two sigils both called "attributes"
 
+> **Decision (2026-12-04):** Attribute reads now share `::` with qualified
+> namespace/static access. Fields and instance methods retain `.`. Character
+> literals retain apostrophes, and range/slice syntax is unchanged. The older
+> discussion below records the previous spellings and the separate decision
+> to use `attr` for declarations/bindings; it is not the current access grammar.
+
 > **Resolved (2026-10).** The declarative attribute design below is
 > implemented: metadata is declared with a default, bound with
 > `attr name for x = v;` (or objectless inside an impl), and read with

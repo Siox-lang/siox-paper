@@ -34,14 +34,14 @@ siox is written to be familiar to two groups at once.
   whose diagnostics and lint levels work like rustc's.
 - From *VHDL* it takes the hardware model: entities with directional ports,
   concurrent processes with sequential bodies, resolved signals, labels on
-  processes and generate blocks, and attributes read with the tick
-  (`clk'event`, `x'length`).
+  processes and generate blocks, and signal attributes
+  (`clk::event`, `x::length`).
 
 Where the two disagree, siox follows Rust for program structure and VHDL for
 circuit meaning. When siox's intended behaviour is unclear, the first question
 is what rustc does, and the answer stops where hardware starts.
 
-== Three sigils, one job each
+== Two accessors
 
 The punctuation of the language has fixed meanings:
 
@@ -50,12 +50,12 @@ The punctuation of the language has fixed meanings:
   table.header([*Sigil*], [*Meaning*], [*Example*]),
   table.hline(stroke: 0.5pt),
   [`.`], [values: fields and method calls], [`pkt.data`, `clk.rising()`],
-  [`::`], [types and modules: paths, variants, associated items], [`std::logic::Bit`, `State::Idle`],
-  [`'`], [attributes: properties of a declaration or signal], [`sig'event`, `x'old`, `probe'keep`],
+  [`::`], [modules, types, static members and attributes], [`std::logic::Bit`, `State::Idle`, `sig::event`],
 )
 
-A reader can tell from the punctuation alone whether an expression reads a
-value, names a type, or asks a question about a declaration.
+Name resolution distinguishes namespace/static members from attribute reads.
+Attributes need not be compile-time: `sig::event` observes simulation activity.
+Apostrophes delimit character literals (`'0'`, `'a'`), not attributes.
 
 == The library over the compiler
 

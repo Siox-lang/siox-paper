@@ -333,7 +333,7 @@ In a native `--test` binary these reads happen when the generated executable
 runs. `read<String>` decodes UTF-8. `read<integer>` reads raw little-endian
 binary, and `read<T>` for a packed numeric type applies the ordinary
 `T(integer)` construction to each value. Each numeric value consumes
-`ceil(T'length / 8)` bytes. A fixed target keeps its declared length (short
+`ceil(T::length / 8)` bytes. A fixed target keeps its declared length (short
 files zero-fill; long files fail; `read<Char[N]>` is fixed text), while a
 `String` owns a dynamic Unicode code-point buffer. Missing files, invalid UTF-8, and capacity
 failures fail the test with the operation and path. Hardware/top initializers
@@ -361,10 +361,10 @@ array**, `T[]`, for `integer` or a packed numeric of any width:
 ```siox
 let samples: unsigned<16>[] = read<unsigned<16>[]>("stimulus.bin");
 for sample in samples { din = sample; await 10ns; }
-assert!(samples'length > 0, "stimulus present");
+assert!(samples::length > 0, "stimulus present");
 ```
 
-Each element consumes `ceil(T'length / 8)` bytes, little-endian. A trailing
+Each element consumes `ceil(T::length / 8)` bytes, little-endian. A trailing
 partial element fails the test, as does an index past `'length`. Elements are
 written in place (`samples[i] = v`, `sx_runtime_array_store`). Assigning the
 array copies it (`sx_runtime_array_copy`), while a `T[]` parameter writes
