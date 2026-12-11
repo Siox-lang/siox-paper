@@ -578,15 +578,27 @@ name, matched to the declaration by position. Neither
 `impl Counter<W: integer>` (which uses `W` without binding it) nor a bare
 `impl Counter` (which leaves the parameters implicit) is accepted.
 
-Writing the parameter twice is deliberate. In Rust the binder is what makes an
-argument a *variable* rather than a *type*, which is what allows
-`impl Vec<i32>` to implement one case only; siox has no such partial
-implementations, so the second mention adds no information here and the
-repetition is a cost paid for familiarity rather than for meaning. It is kept
-so that anyone who reads Rust reads this correctly on sight. Because there is
-only ever the "for any" reading, every argument must be one of the bound
-names — a concrete `impl Counter<8>` is rejected rather than treated as a
-specialisation.
+Writing the parameter twice is deliberate: in Rust the binder is what makes an
+argument a *variable* rather than a fixed value, and siox reads it the same
+way. Every bound name must be applied to the target, or it would mean nothing
+the target says.
+
+An argument may instead be an integer constant, which **specializes** the
+implementation to the instances with that value, as rustc's `impl Foo<3>`
+does (owner ruling 2026-12-10):
+
+```siox
+impl<T, N: integer> Vector<T, N> { pub fn dot(b: Vector<T, N>) -> T { .. } }
+impl<T> Vector<T, 3> { pub fn cross(b: Vector<T, 3>) -> Vector<T, 3> { .. } }
+impl<T> Vector<T, 7> { pub fn cross(b: Vector<T, 7>) -> Vector<T, 7> { .. } }
+```
+
+A method is chosen from the receiver's type arguments, and a specialized
+instance keeps the general implementation's methods: a `Vector<real, 3>` has
+`dot` and `cross`, a `Vector<real, 5>` only `dot`. Specializations with
+different constants may declare the same member; a general and a specialized
+implementation may not (they overlap, rustc E0592). Only integer constants
+specialize; a concrete type argument (`impl Counter<Bit>`) is still rejected.
 
 Valid inside implementation if used as a local compile-time value:
 

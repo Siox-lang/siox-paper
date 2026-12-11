@@ -70,7 +70,7 @@ is a documented shim, and the declaration here is canonical.
 | `std::sync`   | (vendor CDC macros)              | `Sync2`, `ResetSync`, `EdgeDetect`, `PulseSync` |
 | `std::fixed`  | ieee.fixed_pkg                   | `ufixed<W, F>`, `sfixed<W, F>` (W bits, F of them fraction), constructors from `real`/`integer` (`ufixed<8, 4>(2.5)`), `real(x)` |
 | `std::float`  | ieee.float_pkg                   | `float<W, M>` (`float<32, 23>` is binary32), constructors from `real`/`integer` (`float<32, 23>(1.5)`), `real(x)`, `+ - * /`, `std::math::sqrt`, comparisons, fixed-point conversions, `is_nan` … |
-| `std::linalg` | (none; VHDL-2008 has no package)  | `Vector<T, N>`, `Matrix<T, R, C>`, `Tensor<T, P, R, C>` over any number type: array conversions, `[]`, `+`, `-`, `scale`, `dot`, `transpose`, `apply`, `*` |
+| `std::linalg` | (none; VHDL-2008 has no package)  | `Vector<T, N>`, `Matrix<T, R, C>`, `Tensor<T, P, R, C>` over any number type: array conversions, `[]`, `+`, `-`, `scale`, `dot`, `cross` (N = 3, 7), `transpose`, `apply`, `*` |
 | `std::ffi`    | (foreign interfaces)             | C scalar types for `extern "C"` signatures: `c_int`, `c_uint`, `c_long`, `c_float`, … |
 | `std::fs`     | textio / impure host I/O         | typed `read<T>` construction and `exists` fixture probes |
 | `std::attrs`  | (attributes; VHDL has none)      | base metadata: `keep`, `top`, `clock`, `library`, `name` |
@@ -515,6 +515,7 @@ let m: Matrix<integer, 2, 3> = [[1, 2, 3], [4, 5, 6]];
 a + a              // [2, 4, 6]; also `-`
 a.dot(b)           // 32
 a.scale(2)         // [2, 4, 6]
+a.cross(b)         // [-3, 6, -3]; 3- and 7-vectors only
 a[2]               // 3, through `Index`
 m[1]               // [4, 5, 6], a row; m[1][2] is 6
 m.transpose()      // a Matrix<integer, 3, 2>
