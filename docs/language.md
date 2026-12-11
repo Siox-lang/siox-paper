@@ -977,6 +977,39 @@ them to external tools.
 
 ---
 
+### 3.5b Conditional compilation
+
+Exactly as Rust: `#[cfg(predicate)]` on an item, implementation member or
+statement removes it when the predicate is false, and `cfg!(predicate)` is the
+predicate's value as a `Bool`. A predicate is a name (`unix`), a name and
+string value (`feature = "fast"`), or `all(..)`, `any(..)` and `not(..)` over
+predicates (`all()` is true, `any()` false).
+
+```siox
+#[cfg(feature = "wide")]
+const WIDTH: integer = 64;
+#[cfg(not(feature = "wide"))]
+const WIDTH: integer = 32;
+
+impl Core {
+    #[cfg(feature = "trace")]
+    let probe: Bit = '0';
+    process {
+        if cfg!(target_os = "linux") { print!("on linux"); }
+    }
+}
+```
+
+Options are set by the build: the host facts `sioxc --print cfg` reports
+(`target_arch`, `target_os`, `unix`, …) plus each `--cfg` option; Wafer
+passes enabled features as `--cfg feature="name"`. Removed code must still
+parse, but is never resolved or type-checked, so the two `WIDTH` definitions
+above never conflict. `cfg` is a compiler directive (built in, declared
+nowhere) and is the only way to select items: a structural `if` keeps both
+branches checked.
+
+---
+
 ### 3.6 Metadata attributes do not change core semantics by default
 
 Metadata attributes guide tools, passes, external libraries, tests, or backends.

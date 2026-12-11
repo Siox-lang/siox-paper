@@ -480,6 +480,13 @@ operator declarations needed before parsing expressions. Duplicate names/source
 aliases, invalid identifiers and `core`/`std` overrides are host input failures;
 an unreadable explicit source does not silently fall back to a local file.
 
+An explicit module is a **library root**: a module under it is found beside its
+file, as rustc reads a crate root's submodules beside `lib.rs` and as `std` is
+laid out. With `--module fifo=/dies/fifo/src/lib.siox`, `fifo::sync` loads from
+`/dies/fifo/src/sync.siox` when that file exists (the longest explicit prefix
+wins; otherwise the entry-relative lookup applies). Wafer passes each transitive
+library dependency this way, named by its library name.
+
 Wafer, the separate Cargo-like tool, owns packages called **dies**, manifest
 discovery, version selection, fetching and execution. `sioxc` receives explicit
 inputs and remains configuration-file independent. Unlike rustc's `--extern`,
@@ -516,11 +523,23 @@ restricts planning or native test compilation to tests owned by the selected
 source modules. Ownership follows the module's source identity, including
 expanded declarations, rather than package-name guesses or attribute scraping.
 Unselected dependency tests are not harness roots; dependency source still
-undergoes normal analysis. Without this selection the existing all-loaded-test
-behavior is unchanged. Selection is rejected for non-test artifacts, and
+undergoes normal analysis. Without a selection, tests inside explicit
+(`--module`) module trees are not roots either — as Cargo never runs a
+dependency's tests in a dependent's harness — while the entry's own tests
+and those of entry-relative modules are. Selection is rejected for non-test artifacts, and
 an empty native executable selection remains an error rather than creating a
 dummy binary. Wafer queries the plan first and skips native compilation when
 there are no tests.
+
+### Conditional compilation
+
+`#[cfg(predicate)]` and `cfg!(predicate)` follow rustc (see
+[language §3.5b](language.md#35b-conditional-compilation)). Options come from the
+host facts that `--print cfg` lists plus repeatable `--cfg SPEC`
+(`CompileRequest::with_cfg`), written as rustc takes them: `name` or
+`name="value"`. Wafer passes each enabled feature as `--cfg feature="name"`.
+`--print cfg` includes the `--cfg` options. A malformed option is a host input
+failure.
 
 ### Build-tool queries
 
