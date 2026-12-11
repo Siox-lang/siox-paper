@@ -531,10 +531,9 @@ Unselected dependency tests are not harness roots; dependency source still
 undergoes normal analysis. Without a selection, tests inside explicit
 (`--module`) module trees are not roots either — as Cargo never runs a
 dependency's tests in a dependent's harness — while the entry's own tests
-and those of entry-relative modules are. Selection is rejected for non-test artifacts, and
-an empty native executable selection remains an error rather than creating a
-dummy binary. Wafer queries the plan first and skips native compilation when
-there are no tests.
+and those of entry-relative modules are. Selection is rejected for non-test artifacts. A
+crate without tests builds a harness that runs none (`running 0 tests`), as
+rustc's `--test` does, since a package tool tests every target.
 
 ### Conditional compilation
 
@@ -542,9 +541,22 @@ there are no tests.
 [language §3.5b](language.md#35b-conditional-compilation)). Options come from the
 host facts that `--print cfg` lists plus repeatable `--cfg SPEC`
 (`CompileRequest::with_cfg`), written as rustc takes them: `name` or
-`name="value"`. Wafer passes each enabled feature as `--cfg feature="name"`.
-`--print cfg` includes the `--cfg` options. A malformed option is a host input
-failure.
+`name="value"`. `--print cfg` includes the `--cfg` options. A malformed option
+is a host input failure.
+
+Each crate is compiled under its own options, as rustc compiles each crate:
+`--cfg` reaches the entry's module tree only; each `--module` tree gets the host
+facts plus its own `--module-cfg NAME=SPEC` options
+(`ModuleSource::with_cfg`); `core`/`std` get the host facts alone. Building
+tests (`--test`, `--emit test-plan`) also sets `test`, as rustc's `--test` sets
+`cfg(test)`, so test-only items using dev-dependencies are written
+`#[cfg(test)]`. Wafer passes a package's enabled features as
+`--cfg feature="name"` and each dependency's as
+`--module-cfg <lib>=feature="name"`.
+
+`--crate-type lib` (`CompileRequest::with_library`) compiles a library: its
+object holds every structural root, possibly none, so a library of functions
+needs no top entity. Wafer passes it for library build units.
 
 ### Build-tool queries
 
