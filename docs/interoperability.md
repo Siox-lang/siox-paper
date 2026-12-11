@@ -487,6 +487,11 @@ laid out. With `--module fifo=/dies/fifo/src/lib.siox`, `fifo::sync` loads from
 wins; otherwise the entry-relative lookup applies). Wafer passes each transitive
 library dependency this way, named by its library name.
 
+A dependency's lints are reported by its own compilation only: warnings whose
+primary span lies in an explicit module tree are dropped in a dependent (errors
+are kept), as rustc never reports an upstream crate's lints, so `-D warnings`
+on a dependent does not fail on a dependency's warning.
+
 Wafer, the separate Cargo-like tool, owns packages called **dies**, manifest
 discovery, version selection, fetching and execution. `sioxc` receives explicit
 inputs and remains configuration-file independent. Unlike rustc's `--extern`,
