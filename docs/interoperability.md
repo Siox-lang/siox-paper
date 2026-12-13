@@ -471,7 +471,8 @@ let request = CompileRequest::new(
 ```
 
 The CLI equivalent is repeatable `--module NAME=PATH`. Names are complete module
-paths matching their source declarations, not package aliases. The caller can
+paths matching their source declarations, except for a renamed dependency
+(below). The caller can
 locate every transitive module explicitly; otherwise the existing entry-relative
 lookup remains available. Explicit inputs are authoritative and retain their
 original paths for diagnostics and compile-time reads. Import discovery and
@@ -485,7 +486,16 @@ file, as rustc reads a crate root's submodules beside `lib.rs` and as `std` is
 laid out. With `--module fifo=/dies/fifo/src/lib.siox`, `fifo::sync` loads from
 `/dies/fifo/src/sync.siox` when that file exists (the longest explicit prefix
 wins; otherwise the entry-relative lookup applies). Wafer passes each transitive
-library dependency this way, named by its library name.
+library dependency this way, under the name its dependent gives it.
+
+A **renamed dependency** is Cargo's `serial = { package = "my-uart" }`: a
+one-segment `--module serial=PATH` may name a library whose root declares
+`module my_uart`. The library tree is mounted under the alias: its `module`
+lines, `use` paths and qualified paths starting at its own name are read as
+`serial`, so the library still names itself, its `--module-cfg` options apply,
+and the dependent sees only `serial`. One source under two names is still a
+host input failure. The mount is a textual rewrite of path roots, so a
+diagnostic inside a renamed dependency quotes the alias.
 
 A dependency's lints are reported by its own compilation only: warnings whose
 primary span lies in an explicit module tree are dropped in a dependent (errors
@@ -558,6 +568,20 @@ tests (`--test`, `--emit test-plan`) also sets `test`, as rustc's `--test` sets
 object holds every structural root, possibly none, so a library of functions
 needs no top entity. Wafer passes it for library build units.
 
+`--emit metadata` is a check (`wafer check`, like `cargo check`): it analyses
+and elaborates without generating code. Given `--out`, a successful check
+writes a small `.smeta` record there, as rustc writes `.rmeta`, for a build tool
+to key freshness on (compiled libraries will put their interface in it); a
+plain check writes nothing and a failed one writes no record.
+`--print file-names --emit metadata` reports its name.
+
+With `--error-format json` stderr holds only diagnostics, one JSON object per
+line, each carrying `rendered` — the human form — as rustc's do. Wafer always
+asks for JSON and, like Cargo with rustc, prints `rendered` (or its
+`file:line:column: headline` short form), counts warnings and errors for its
+summary lines, and wraps each diagnostic as a `compiler-message` for
+`--message-format json`.
+
 ### Build-tool queries
 
 Package tools such as Wafer (the separate Cargo-like tool) ask the compiler
@@ -569,6 +593,7 @@ sioxc -vV                                # version; host triple and LLVM version
 sioxc --print target-triple,cfg          # native target; one cfg fact per line
 sioxc --print linker,linker-env          # link driver path; names of env vars it reads
 sioxc design.siox --test --print file-names   # default artifact filename (file need not exist)
+sioxc lib.siox --emit metadata --print file-names   # the check record's name (`lib.smeta`)
 sioxc design.siox --test -o t --dep-info t.d  # build and write a Make dependency rule
 ```
 
