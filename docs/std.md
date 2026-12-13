@@ -37,7 +37,7 @@ three base types — `integer`, `real`, and `Char` (a non-numeric character
 only a source/IO encoding) — plus the type machinery; everything else is
 declared here, the way VHDL declares `bit`, `boolean` and `std_ulogic` in
 `std.standard` / `std_logic_1164` rather than in the compiler. Fixed text is
-`Char[N]` with elaboration-inferred length; growable text is `String`
+`[Char; N]` with elaboration-inferred length; growable text is `String`
 (`std::alloc`).
 Where the compiler still special-cases a name for operator semantics, that
 is a documented shim, and the declaration here is canonical.
@@ -129,8 +129,8 @@ Radix bit-string literals `x"AB"` / `o"17"` are sized `unsigned` constants,
 declared by `impl Prefix<"x", _> for unsigned` in `std::bits` (spec 3.24); a plain string
 `"0101"` covers the binary case with no prefix. A file that never imports
 `std::bits` falls back to kernel word semantics.
-`unsigned(v)` / `signed(v)` (or `unsigned<N>(v)`) of a `Logic[N]` is VHDL's
-`unsigned(slv)`: `impl From<Logic[]> for unsigned` copies the elements in
+`unsigned(v)` / `signed(v)` (or `unsigned<N>(v)`) of a `[Logic; N]` is VHDL's
+`unsigned(slv)`: `impl From<[Logic]> for unsigned` copies the elements in
 order, the leftmost most significant whatever the range direction, and keeps
 metavalues.
 
@@ -186,7 +186,7 @@ system `Bool` type (`true`/`false`), applied only in condition position.
 `Bit`/`Bool` opt in; `Logic` deliberately does not.
 
 `Resolve` and the core `and`/`or`/`not` operators have constrained blanket
-implementations for `T[]`. Nominal array newtypes forward them when their
+implementations for `[T]`. Nominal array newtypes forward them when their
 element type implements the scalar contract. Consequently `unsigned` and
 `signed` reuse `Logic` resolution and truth tables without duplicate forwarding
 impls; their arithmetic and signed interpretation remain nominal impls in
@@ -297,9 +297,9 @@ pub fn ascii(c: Char) -> integer;     // shorthand for Ascii::code
 table, so conversion names the table (VHDL's `'pos`/`'val`, made explicit).
 `Char` stores Unicode code points, so `Unicode` is the identity and `Ascii` is
 its 7-bit prefix. The tables are structs with associated functions, so other
-encodings can be added the same way. Fixed text, `Char[N]`, takes its length
-from an explicit size (`Char[5]`) or from the literal that initializes it
-(`let s: Char[] = "hello";` is a `Char[5]`).
+encodings can be added the same way. Fixed text, `[Char; N]`, takes its length
+from an explicit size (`[Char; 5]`) or from the literal that initializes it
+(`let s: [Char] = "hello";` is a `[Char; 5]`).
 
 ## `std::numeric`
 
@@ -370,8 +370,8 @@ giving it semantics; `precedence`, which the parser does read, lives in
 pub attr keep: Bool for let, port = false;  // keep through optimization
 pub attr top: Bool for entity = false;      // the design's top entity, for tools
 pub attr clock: Bool for port = false;      // this port is a clock input
-pub attr library: Char[] for entity = "";   // a foreign entity's library
-pub attr name: Char[] for entity = "";      // a foreign entity's name there
+pub attr library: [Char] for entity = "";   // a foreign entity's library
+pub attr name: [Char] for entity = "";      // a foreign entity's name there
 ```
 
 Bind them with `attr keep for probe = true;`. `top` tells tools such as
@@ -393,7 +393,7 @@ Fixed-point numbers after VHDL-2008's `fixed_pkg`. The parameters are the
 format: `ufixed<W, F>` has `W` bits, `F` of them fraction, so `ufixed<8, 4>` is
 4.4 and `sfixed<16, 8>` is 8.8 two's complement. Inside, the word is indexed
 as VHDL's is (`ufixed<8, 4>` runs 3..-4), so an impl reads `self::high + 1`
-integer and `-self::low` fraction bits. Both are newtypes over `Logic[]`, like
+integer and `-self::low` fraction bits. Both are newtypes over `[Logic]`, like
 `unsigned` and `signed`.
 
 ```siox
@@ -524,9 +524,9 @@ m * m.transpose()  // a Matrix<integer, 2, 2>: [[14, 32], [32, 77]]
 a.0[0] = 9;        // `.0` is the array itself
 ```
 
-- `struct Vector<T, N: integer>(T[N])`; `struct Matrix<T, R: integer, C:
-  integer>(T[C][R])`, `R` rows of `C` numbers; `struct Tensor<T, P: integer,
-  R: integer, C: integer>(T[C][R][P])`, `P` planes of `R x C`, read
+- `struct Vector<T, N: integer>([T; N])`; `struct Matrix<T, R: integer, C:
+  integer>([[T; C]; R])`, `R` rows of `C` numbers; `struct Tensor<T, P: integer,
+  R: integer, C: integer>([[[T; C]; R]; P])`, `P` planes of `R x C`, read
   `t[p][r][c]`, with `+`, `-` and `scale`.
 - An array converts into its type implicitly where the type is known (a
   `let`, an assignment, an argument), or explicitly through `From`.
@@ -600,7 +600,7 @@ as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
 | type | Rust | SystemVerilog | methods |
 | ---- | ---- | ------------- | ------- |
 | `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `swap_remove`, `truncate`, `extend`, `first`, `last`, `len`, `is_empty`, `clear`, `reverse`, `join`, `to_vec`; with `T: Eq<T>` `contains`, `dedup`, `==`; with `T: Ord<T>` `sort` (stable); `v[i]`, `v::length`, `for x in v` |
-| `String` | `alloc::string::String` | `string` | `push`, `push_str`, `len`, `is_empty`, `clear`, `contains`, `starts_with`, `ends_with`, `trim`, `to_uppercase`/`to_lowercase` (ASCII), `replace`, `split` (a `Vec<String>`), `repeat`; `s[i]` (a `Char`), `s[a..b]` (a `String`), `==` with `String` or `Char[N]`, `{}`, `for c in s` |
+| `String` | `alloc::string::String` | `string` | `push`, `push_str`, `len`, `is_empty`, `clear`, `contains`, `starts_with`, `ends_with`, `trim`, `to_uppercase`/`to_lowercase` (ASCII), `replace`, `split` (a `Vec<String>`), `repeat`; `s[i]` (a `Char`), `s[a..b]` (a `String`), `==` with `String` or `[Char; N]`, `{}`, `for c in s` |
 | `VecDeque<T>` | `collections::VecDeque` | queue `T q[$]` | `push_back`, `push_front`, `pop_front`, `pop_back`, `front`, `back`, `get`, `len`, `is_empty`, `clear` |
 | `BTreeMap<K, V>` | `collections::BTreeMap` | associative array | `insert`, `get`, `contains_key`, `remove`, `keys`, `values`, `len`, `is_empty`, `clear` |
 | `BTreeSet<T>` | `collections::BTreeSet` | | `insert`, `remove` (both report a change), `contains`, `first`, `last`, `to_vec`, `len`, `is_empty`, `clear` |
@@ -623,7 +623,7 @@ let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
 - **`vec![a, b, c]`** is a vector of its elements, as Rust's `vec!`, and
   `vec![]` the empty one: it expands to the array literal, which a `Vec`
   stored from takes as its elements.
-- **Text.** A `Char[N]` or literal assigns into a `String`, never the reverse.
+- **Text.** A `[Char; N]` or literal assigns into a `String`, never the reverse.
   `format!("..", args)` is the text `print!` would write, as a `String`, and
   so is `x.to_string()` (std's `ToString`, a blanket impl: every value has
   it, a `Display` impl decides how a struct reads).
@@ -659,7 +659,7 @@ let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
 - **File services execute at the owning phase.** Hardware/top initializers bake
   ROM images during compilation; native `#[test]` locals open fixtures at run
   time and own fixed binary arrays or `String`s. The surface is one typed
-  construct: `read<String>` decodes UTF-8 in a test (`read<Char[N]>` bakes fixed
+  construct: `read<String>` decodes UTF-8 in a test (`read<[Char; N]>` bakes fixed
   text into hardware),
   `read<integer>` reads raw binary, and packed numeric `read<T>` constructs `T`
   from that integer representation.

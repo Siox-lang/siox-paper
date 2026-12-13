@@ -53,7 +53,7 @@ as C lays it out (natural alignment, zeroed padding), so a C function taking
 use std::ffi::{c_int, c_double};
 struct TimeVal { pub sec: integer, pub usec: integer, }
 extern "C" {
-    fn frexp(x: c_double, exponent: c_int[1]) -> c_double;
+    fn frexp(x: c_double, exponent: [c_int; 1]) -> c_double;
     fn gettimeofday(tv: TimeVal, zone: natural) -> c_int;
 }
 ```
@@ -146,7 +146,7 @@ A bridge or exporter follows these. "4-state" means Verilog/SystemVerilog
 `logic`/`wire` and SystemC `sc_logic`; "2-state" means SystemVerilog `bit`/`int`,
 SystemC `bool`/`sc_uint`, and Chisel.
 
-1. **Logic values.** A 4-state port is typed `Logic` (or `Logic[N]`) on the
+1. **Logic values.** A 4-state port is typed `Logic` (or `[Logic; N]`) on the
    siox side; the nine values are a superset of the four, so the boundary
    translates and the user writes nothing.
 
@@ -324,7 +324,7 @@ Testbenches can read fixtures from disk with `read<T>` and `exists` (in
 and its data travel together:
 
 ```siox
-let rom: unsigned<16>[256] = read<unsigned<16>>("rom.bin");
+let rom: [unsigned<16>; 256] = read<unsigned<16>>("rom.bin");
 let raw: integer = read<integer>("word.bin");
 let banner: String = read<String>("banner.txt");
 ```
@@ -334,19 +334,19 @@ runs. `read<String>` decodes UTF-8. `read<integer>` reads raw little-endian
 binary, and `read<T>` for a packed numeric type applies the ordinary
 `T(integer)` construction to each value. Each numeric value consumes
 `ceil(T::length / 8)` bytes. A fixed target keeps its declared length (short
-files zero-fill; long files fail; `read<Char[N]>` is fixed text), while a
+files zero-fill; long files fail; `read<[Char; N]>` is fixed text), while a
 `String` owns a dynamic Unicode code-point buffer. Missing files, invalid UTF-8, and capacity
 failures fail the test with the operation and path. Hardware/top initializers
 remain different by design: the same call is a compile-time ROM image baked
 into the object.
 
-A testbench path need not be a literal. Any text works: a `String` or `Char[N]`
+A testbench path need not be a literal. Any text works: a `String` or `[Char; N]`
 local, an element of an array of text, or text read from another fixture. It is
 resolved against the source file's directory when the test runs, exactly as a
 literal is when the test is compiled:
 
 ```siox
-let names: Char[8][2] = ["word.bin", "wore.bin"];
+let names: [[Char; 8]; 2] = ["word.bin", "wore.bin"];
 let total: integer = 0;
 for fixture in names { total = total + read<integer>(fixture); }
 let listed: String = read<String>("list.txt");   // holds another fixture's name
@@ -356,10 +356,10 @@ let value: integer = read<integer>(listed);
 A hardware/top read happens at compile time, so its path stays a literal.
 
 A testbench can also read a file of unknown length into a **runtime-sized
-array**, `T[]`, for `integer` or a packed numeric of any width:
+array**, `[T]`, for `integer` or a packed numeric of any width:
 
 ```siox
-let samples: unsigned<16>[] = read<unsigned<16>[]>("stimulus.bin");
+let samples: [unsigned<16>] = read<[unsigned<16>]>("stimulus.bin");
 for sample in samples { din = sample; await 10ns; }
 assert!(samples::length > 0, "stimulus present");
 ```
@@ -367,14 +367,14 @@ assert!(samples::length > 0, "stimulus present");
 Each element consumes `ceil(T::length / 8)` bytes, little-endian. A trailing
 partial element fails the test, as does an index past `'length`. Elements are
 written in place (`samples[i] = v`, `sx_runtime_array_store`). Assigning the
-array copies it (`sx_runtime_array_copy`), while a `T[]` parameter writes
+array copies it (`sx_runtime_array_copy`), while a `[T]` parameter writes
 through to the caller's array as any parameter does. `samples.push(v)` appends
-(`sx_runtime_array_push`, doubling its allocation); an unset `T[]` is the empty
+(`sx_runtime_array_push`, doubling its allocation); an unset `[T]` is the empty
 array, handle zero. A character enum element (`Logic`, `Bit`) comes from text
 (`sx_runtime_read_symbols`): the runtime stores each symbol's position in the
 enum's symbol list, and the compiler maps positions to the enum's values. It
 lives in the runtime's
-string table, so a `String` and a `T[]` are the same kind of handle.
+string table, so a `String` and a `[T]` are the same kind of handle.
 
 ## Editor support (`siox-lsp`)
 

@@ -139,14 +139,14 @@ arrays and overloaded containers use the same surface syntax.
 
 ### 10. Arrays and nominal array newtypes use one representation model
 
-`T[]` is the language's array representation, whether used directly or as the
-base of a nominal type such as `struct Word(Bit[])`. The newtype preserves its
+`[T]` is the language's array representation, whether used directly or as the
+base of a nominal type such as `struct Word([Bit])`. The newtype preserves its
 own identity for impl and overload selection while its storage and element
 behavior follow the array base. No separate vector type, attribute, or marker
 trait is needed.
 
 This keeps representation structural and behavior explicit: `unsigned` and
-`signed` are both nominal arrays over `Logic[]`, while their operator impls—not
+`signed` are both nominal arrays over `[Logic]`, while their operator impls—not
 a compiler flag—give them different arithmetic meanings.
 
 ### 11. Sequential and combinational assignment rules are explicit
@@ -268,7 +268,7 @@ and this project has deliberately chosen them. The problem is not the
 semantics; it is the expectation created by Rust-like `fn`, `impl`, traits,
 generics, and attributes, where `..` normally excludes the right endpoint.
 
-`Bit[4]` meaning labels `0..3` while `Bit[0..3]` names the same four elements
+`[Bit; 4]` meaning labels `0..3` while `[Bit; 0..3]` names the same four elements
 adds another rule to remember. If inclusive `..` stays, it should be called out
 in every introductory range example and diagnostics should explicitly say
 “inclusive.” Supporting `..=` as a second spelling would make the model worse;
@@ -458,7 +458,7 @@ These forms are individually defensible but collectively dense:
 - `T { ... }` constructs a record;
 - `T()` constructs a default;
 - `T(value)` converts;
-- `T[N]` may constrain a vector or array;
+- `[T; N]` may constrain a vector or array;
 - `integer<left..right>` uses generic-looking brackets for a value range.
 
 The compiler can distinguish them, but readers must learn several meanings of

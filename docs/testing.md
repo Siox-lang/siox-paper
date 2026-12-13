@@ -389,7 +389,7 @@ generic From constructor syntax rejected by the ordinary frontend is a separate
 language boundary, not evidence of a DWARF regression.
 The tested signatures do not prove every specialization or
 every argument's availability at entry.
-Runtime-sized native values currently support Char[]
+Runtime-sized native values currently support [Char]
 handles only; general dynamic arrays are a separate host-service extension,
 not an already-supported representation missing debugger metadata. Debug mode
 is deliberately unoptimized; it is not a simulation performance mode. The
@@ -491,7 +491,7 @@ formal availability before a narrow callee's source return stop.
 A ninth regression checks the actual native GDB `finish` return value for
 complete small SysV real/integer aggregates in both field orders, a nested
 struct, a two-real array with distinct values and a one-real wrapper. It also
-checks both 12-byte Char/real field orders, nested member alignment, a real/Char[2]
+checks both 12-byte Char/real field orders, nested member alignment, a real/[Char; 2]
 tail, 9-byte unsigned<8>/real and normalized unsigned<3>/real structs, and a
 real/two-byte-field struct whose integer fields must share one register slot.
 Sub-byte coverage includes unsigned<3>/signed<3> pairs, real tails, nested
@@ -535,7 +535,7 @@ Only the private canonical payload is used by executable callers; normalized
 source bytes are debugger-facing. These checks do not prove partial-demand or
 arbitrary-wide basic-integer return decoding.
 An eleventh regression checks actual GDB `finish` for runtime and nonempty-literal
-`Char[]` returns. It verifies all Unicode code points and UTF-8 bytes, including
+`[Char]` returns. It verifies all Unicode code points and UTF-8 bytes, including
 an embedded NUL and one-character literals with i32 executable carriers,
 reuses a returned runtime string after `await`, and runs two
 test roots with distinct borrowed content. Exact source-call counts are checked;
@@ -544,7 +544,7 @@ value. Both inline hints and packing modes run ordinary/debug native assertions,
 VCD parity and DWARF verification. A boundary unit separately verifies the
 32-byte source-view prefix, unchanged i32/i64/i193 executable payloads,
 handle-only narrowing for metadata, caller decoding and LLVM module validity.
-It guards explicitly declared `Char[1]` against acquiring a dynamic-string
+It guards explicitly declared `[Char; 1]` against acquiring a dynamic-string
 return view. These checks do not prove string eligibility for shared Process
 bodies or general dynamic-array support; borrowed content is inspected before
 its owning test root is cleaned up.
@@ -652,7 +652,7 @@ not the source struct's 192 bits, and rejects independent uses and overlapping
 projections. The existing independently selected regression remains separate:
 its guarded fields cannot justify eager joint grouping.
 
-The mixed-partial regression returns a descending `signed<81>[2..1]` array,
+The mixed-partial regression returns a descending `[signed<81>; 2..1]` array,
 an unused middle `abort()` field and a real value through generic nested calls.
 Its comparison consumers retain three independent source fragments. GDB checks
 the full 38-byte declared `Mixed` type and each actual array/real fragment over

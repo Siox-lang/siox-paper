@@ -36,7 +36,7 @@ packing; large-aggregate and string checks cover every memory-view variant.
 Wide/odd-sized and partial-frame checks additionally exercise cases where
 source inspection deliberately cannot advertise a whole native return.
 Type inspection covers the backend's scalar/enum, packed, struct and bounded
-array layouts; unsized `Char[]` uses the separate borrowed-string view.
+array layouts; unsized `[Char]` uses the separate borrowed-string view.
 
 ## Current verification
 
@@ -94,7 +94,7 @@ requires a push/PR run. No Rust compiler APIs or language behavior changed.
 - GDB's AMD64 arbitrary-width return classifier is not a compiler ABI oracle.
   Wide/odd-sized and partial results use truthful inline frames and snapshots
   where native `finish` decoding is unsupported; tests verify caller payloads.
-- Runtime-sized arrays currently supported by the compiler are `Char[]` handles.
+- Runtime-sized arrays currently supported by the compiler are `[Char]` handles.
   General dynamic arrays, native recursion and unsupported frontend constructor
   forms are separate language extensions, not DWARF deliverables.
 - Expression syntax uses the C++ debugger grammar until Siox debugger-language

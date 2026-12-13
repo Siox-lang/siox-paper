@@ -605,9 +605,9 @@ Small memory-class coverage includes both a 12-byte Char-before-real struct and
 a nested 12-byte Char/real wrapper, plus 9-byte unsigned<8>/real and normalized
 unsigned<3>/real structs. The latter retains an exact i67 execution payload
 beside its 9-byte source prefix. Native GDB `finish` also checks the reversed
-Char/real layout, a real/Char[2] array tail and adjacent byte fields that share
+Char/real layout, a real/[Char; 2] array tail and adjacent byte fields that share
 one return slot, including negative real values and signed zero.
-Runtime and nonempty-literal `Char[]` returns reuse this carrier with a 32-byte
+Runtime and nonempty-literal `[Char]` returns reuse this carrier with a 32-byte
 borrowed source view (code-point count, Unicode-data pointer, UTF-8 byte count
 and UTF-8 pointer). The existing read-only runtime query fills the view from
 the already-emitted handle and its test root; literals reuse constant Unicode
@@ -617,7 +617,7 @@ to the metadata query is fitted to 64 bits. Literal stores use byte alignment,
 including a one-character i32 carrier, without promising unsupported alignment.
 Actual GDB `finish` checks embedded NULs and multibyte UTF-8 content, reuse after
 `await`, distinct test roots, and the unchanged empty-return history behavior.
-Explicit fixed `Char[N]` declarations remain arrays rather than dynamic string
+Explicit fixed `[Char; N]` declarations remain arrays rather than dynamic string
 views. This does not extend string eligibility for shared Process bodies or add
 general dynamic arrays. Odd-sized/wide basic scalars and partially demanded
 return ABIs remain open; this is not a
@@ -1002,7 +1002,7 @@ initializers are elaboration-time ROM images in `Design::Signal::init`;
 `#[test]` locals are excluded from hardware signals and Process runtime storage
 owns their runtime byte/code-point buffers. Both resolve relative paths against
 the source directory recorded in `Design::base_dir`. The single `read<T>`
-construct selects UTF-8 for `String` (and fixed `Char[N]`); numeric types share the raw integer path
+construct selects UTF-8 for `String` (and fixed `[Char; N]`); numeric types share the raw integer path
 and then use their normal integer representation/conversion.
 
 ## Cross-cutting conventions
@@ -1051,12 +1051,12 @@ and then use their normal integer representation/conversion.
 The kernel's base types are **`integer` and `real`** only — and only they have
 built-in operators. `Bit`, `Logic`, `Bool` are canonical `enum`
 declarations in `std/logic.siox`; **`unsigned`/`signed` are ordinary `struct
-unsigned(Logic[])` / `struct signed(Logic[])` declarations in `std/bits.siox`** —
+unsigned([Logic])` / `struct signed([Logic])` declarations in `std/bits.siox`** —
 no longer seeded compiler names. Their nominal array representation follows
-directly from the `Logic[]` base; derived families inherit that representation
+directly from the `[Logic]` base; derived families inherit that representation
 without a marker trait.
 Signed interpretation is not compiler metadata: it comes from the type's
-operator implementations. Constrained `impl<T: Trait> Trait for T[]`
+operator implementations. Constrained `impl<T: Trait> Trait for [T]`
 declarations are forwarded through a packed family's array representation only
 when its element satisfies the constraint; direct nominal impls override them.
 This supplies element-wise Logic resolution and core logical operators without
