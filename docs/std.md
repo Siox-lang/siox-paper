@@ -160,8 +160,9 @@ testbenches, at any width:
 | `next_power_of_two()` | `unsigned` | the smallest power of two not below `self`; 1 for zero, zero when it does not fit |
 | `abs_diff(rhs)` | `unsigned` | the distance, which cannot overflow |
 
-Bit `k` is `k` places above the LSB, `'low + k`, whichever way the range runs
-(`'high` is the MSB). A metavalue is neither `'0'` nor `'1'`: `count_ones`
+The left index is the MSB and the right the LSB, whichever way the range runs
+(as VHDL; bit `k` above the LSB is `right - k` on an ascending vector,
+`right + k` on a descending one). A metavalue is neither `'0'` nor `'1'`: `count_ones`
 skips an `'X'`, and `leading_zeros` stops at one. `checked_*` returns an
 `Option`, as Rust's does.
 

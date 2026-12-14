@@ -2399,9 +2399,15 @@ clocked block a partial write holds the untouched bits from the register's
 current value (`if clk.rising() { reg[3..0] = x; }` writes the low nibble and
 keeps the top).
 
-**Direction.** A width-only index is ascending: `[Bit; 4]` declares elements
-`0..3`. A written range keeps its direction: `[Logic; 7..0]` declares
-elements 7 down to 0 (descending), `[Bit; 0..3]` ascending. Slices follow the
+**Direction.** A width-only array index is ascending: `[Bit; 4]` declares
+elements `0..3`. A width-only vector family descends, as VHDL's
+`unsigned(7 downto 0)`: `unsigned<8>` is `unsigned<7..0>`, so `x[0]` is its
+LSB. A written range keeps its direction: `[Logic; 7..0]` declares
+elements 7 down to 0 (descending), `[Bit; 0..3]` ascending. The range also
+gives the bit order: the left index is the MSB and the right the LSB, whichever
+way the range runs, as in VHDL's `unsigned(0 to 7)`. For
+`x: unsigned<0..7> = 0x80`, `x[0] == '1'`, `x[0..7] == x`, and
+`x[0..3] = 0x5` writes the top nibble (`0x50`). Slices follow the
 written order too: `w[7..4]` extracts MSB-first (the natural bit order),
 while `w[4..7]` extracts the same bits with the order reversed. A range
 slices at every width: `w[3..3]` is a one-element vector, as `w(3 downto 3)`
@@ -2557,16 +2563,17 @@ let data: [Logic; 31..0];
 | --------- | ----- | ------- |
 | `data::left`      | 31    | first declared bound |
 | `data::right`     | 0     | second declared bound |
-| `data::high`      | 31    | `max(left, right)` — the MSB index |
-| `data::low`       | 0     | `min(left, right)` — the LSB index |
+| `data::high`      | 31    | `max(left, right)` |
+| `data::low`       | 0     | `min(left, right)` |
 | `data::length`    | 32    | element count (= bit width for a flat vector) |
 | `data::ascending` | false | direction: `true` for `[0..N]` (`to`), `false` for `[N..0]` (`downto`) |
 
 Direction is preserved from the declaration: a written range keeps its order
 (`[Logic; 7..0]` is descending, `ascending == false`), while a width-only
-`[Bit; 4]` (≡ `[Bit; 0..3]`) is ascending. These are what data alignment leans on —
-`high`/`low` say where the bits actually sit, `left`/`right`/`ascending` give
-the orientation. (`data'range` as a first-class range value and `'direction`
+`[Bit; 4]` (≡ `[Bit; 0..3]`) is ascending and a width-only `unsigned<8>`
+(≡ `unsigned<7..0>`) descending. These are what data alignment leans on —
+`left` is the MSB and `right` the LSB in either direction, `high`/`low` are
+the numeric bounds, and `ascending` gives the orientation. (`data'range` as a first-class range value and `'direction`
 as a `to`/`downto` symbol are reserved but not yet lowered; use `'ascending`.)
 
 Important distinction:
