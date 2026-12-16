@@ -879,7 +879,7 @@ the names, as rustc's lint registry does:
 | `non_exhaustive_match` | W-P007 | | `unimplemented_attr` | W-P015 |
 | `suspicious_logic_compare` | W-P008 | | `incomplete_struct_literal` | W-P016 |
 | `unknown_lints` | W-P017 | | `overlapping_range_endpoints` | W-P018 |
-| `non_constant_loop_bound` | W-P019 | | `renamed_default` | W-P020 |
+| `non_constant_loop_bound` | W-P019 | | `renamed_default` (retired) | W-P020 |
 | `unwired_instance` | W-P021 | | | |
 
 `warnings` names all of them at once.
@@ -3098,7 +3098,7 @@ constructor, it does not invoke the inert data — consistent with every other
 trait (`From::from`, `Add::add`, `Boolean::as_bool`). `new` is an ordinary
 name: `S::new(42)` is a constructor the type declares, the Rust convention.
 `T::new()` on a type that declares no `new` was the default's old spelling; it
-still builds the default, with the warning `renamed_default` (W-P020).
+is now an error (E-P001). The warning `renamed_default` (W-P020) is retired.
 
 ```siox
 let p: Phase;                        // implicit: the default Phase
