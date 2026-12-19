@@ -70,7 +70,7 @@ is a documented shim, and the declaration here is canonical.
 | `std::sync`   | (vendor CDC macros)              | `Sync2`, `ResetSync`, `EdgeDetect`, `PulseSync` |
 | `std::fixed`  | ieee.fixed_pkg                   | `ufixed<W, F>`, `sfixed<W, F>` (W bits, F of them fraction), constructors from `real`/`integer` (`ufixed<8, 4>(2.5)`), `real(x)` |
 | `std::float`  | ieee.float_pkg                   | `float<W, M>` (`float<32, 23>` is binary32), constructors from `real`/`integer` (`float<32, 23>(1.5)`), `real(x)`, `+ - * /`, `std::math::sqrt`, comparisons, fixed-point conversions, `is_nan` … |
-| `std::linalg` | (none; VHDL-2008 has no package)  | `Vector<T, N>`, `Matrix<T, R, C>`, `Tensor<T, P, R, C>` over any number type: array conversions, `[]`, `+`, `-`, `scale`, `dot`, `cross` (N = 3, 7), `transpose`, `apply`, `*` |
+| `std::linalg` | (none; VHDL-2008 has no package)  | `Vector<T, N>`, `Matrix<T, R, C>`, `Tensor<T, P, R, C>` over any number type: array conversions, `[]`, `+`, `-`, `scale`, `dot`, `cross` (N = 3, 7, also as the `cross` operator), `transpose`, `apply`, `*` (matrix, matrix-vector, dot, scalar) |
 | `std::ffi`    | (foreign interfaces)             | C scalar types for `extern "C"` signatures: `c_int`, `c_uint`, `c_long`, `c_float`, … |
 | `std::fs`     | textio / impure host I/O         | typed `read<T>` construction and `exists` fixture probes |
 | `std::attrs`  | (attributes; VHDL has none)      | base metadata: `keep`, `top`, `clock`, `library`, `name` |
@@ -522,6 +522,10 @@ m[1]               // [4, 5, 6], a row; m[1][2] is 6
 m.transpose()      // a Matrix<integer, 3, 2>
 m.apply(a)         // a Vector<integer, 2>: [14, 32]
 m * m.transpose()  // a Matrix<integer, 2, 2>: [[14, 32], [32, 77]]
+m * a              // m.apply(a): [14, 32]
+a * b              // a.dot(b): 32
+a * 2, m * 2       // a.scale(2), m.scale(2)
+a cross b          // a.cross(b): [-3, 6, -3]
 a.0[0] = 9;        // `.0` is the array itself
 ```
 
@@ -533,8 +537,14 @@ a.0[0] = 9;        // `.0` is the array itself
   `let`, an assignment, an argument), or explicitly through `From`.
 - `[]` reads through `Index` (`m[r]` is a row, `t[p]` a plane); writes go
   through the array, `m.0[r][c] = x`.
-- `*` is the matrix product: `R x K` times `K x C` is `R x C`. `apply` is
-  the matrix-vector product; `scale` multiplies every element.
+- `*` is chosen by its right operand: matrix times matrix is the matrix
+  product (`R x K` times `K x C` is `R x C`); matrix times vector is `apply`,
+  the matrix-vector product; vector times vector is `dot`; matrix or vector
+  times a `T` is `scale`, which multiplies every element. A shape mismatch is
+  a compile error.
+- `cross` is a user operator (`BinaryOperator<"cross", ..>`) binding as
+  tightly as `*`, defined for 3- and 7-vectors only like the method; importing
+  `std::linalg` reserves the word `cross`.
 - Results are exact in `T`'s arithmetic: an `unsigned` wraps, an `integer`
   errors on overflow, a `float` rounds per operation.
 - They work in testbenches and hardware alike: a generic impl's methods and
