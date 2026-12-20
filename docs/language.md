@@ -2905,11 +2905,19 @@ Semantics:
   numeric assignments, not implicit packed-vector resizes. The destination
   constraint governs validity and storage; widening sign-extends the value.
 - **Runtime range check**: every dynamic driver/update is checked before
-  destination truncation, and every scheduler settle validates stored ranged
-values. The first violation is latched even if a later clock edge returns the
-signal to range; the generated test executable fails with the signal path and
-declared domain. Checks cover both design-internal assignments and external
-testbench stimulus before either is narrowed to the destination storage.
+  destination truncation. A write that takes effect at once (to a local, or to
+  a testbench's own `let`) is checked where it is made: a value outside the
+  range stops the process there, as an index out of range does, and nothing
+  after it runs. A local's failure names that assignment; a testbench `let`'s
+  names its declaration, as stimulus does. A read of a ranged local therefore
+  always sees a value in its range, and an index of one needs no check of its
+  own when the range fits the array. A signal is checked as it commits, after
+  the delta, so a later write in the same delta can still return it to range,
+  and every scheduler settle validates stored ranged values. The first
+  violation is latched even if a later clock edge returns the signal to range;
+  the generated test executable fails with the signal path and declared
+  domain. Checks cover both design-internal assignments and external testbench
+  stimulus before either is narrowed to the destination storage.
 - `real<left..right>` documents and (later) checks the constraint; storage
   stays f64.
 - **Arithmetic failures** follow VHDL. `integer` is a mathematical value, so
