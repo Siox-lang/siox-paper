@@ -187,7 +187,7 @@ system `Bool` type (`true`/`false`), applied only in condition position.
 `Bit`/`Bool` opt in; `Logic` deliberately does not.
 
 `Resolve` and the core `and`/`or`/`not` operators have constrained blanket
-implementations for `[T]`. Nominal array newtypes forward them when their
+implementations for `[T]`. `#[vector]` families forward them when their
 element type implements the scalar contract. Consequently `unsigned` and
 `signed` reuse `Logic` resolution and truth tables without duplicate forwarding
 impls; their arithmetic and signed interpretation remain nominal impls in
@@ -394,8 +394,8 @@ Fixed-point numbers after VHDL-2008's `fixed_pkg`. The parameters are the
 format: `ufixed<W, F>` has `W` bits, `F` of them fraction, so `ufixed<8, 4>` is
 4.4 and `sfixed<16, 8>` is 8.8 two's complement. Inside, the word is indexed
 as VHDL's is (`ufixed<8, 4>` runs 3..-4), so an impl reads `self::high + 1`
-integer and `-self::low` fraction bits. Both are newtypes over `[Logic]`, like
-`unsigned` and `signed`.
+integer and `-self::low` fraction bits. Both are `#[vector]` families over
+`[Logic]`, like `unsigned`, `signed` and `std::float`'s `float`.
 
 ```siox
 use std::fixed::{ufixed, sfixed};
