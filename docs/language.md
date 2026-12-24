@@ -847,27 +847,26 @@ pipeline, type-checks both branches and keeps one IR, where a directive that
 deletes code could let two configurations drift apart.
 
 **Inlining is a simulation choice.** A call means the same whatever the
-compiler does with it. In the native simulation each call is either expanded
-in place or made to one shared copy of the function, compiled once per
-distinct set of argument types. Without a directive the compiler expands small
-functions and shares larger ones (more than about 32 IR values). `#[inline(always)]`
-always expands, `#[inline(never)]` asks for the shared copy, and `#[inline]`
-is a hint to expand. A directive never changes what a function means in
-hardware.
+compiler does with it. In the native simulation each call either runs in place
+or calls one compiled copy of the function, and functions that compile to the
+same code are one. Without a directive the compiler does whichever is less
+code: a function called once, or one that is hardly more than its call, runs in
+place. `#[inline(always)]` always runs in place, `#[inline(never)]` asks for
+the call, and `#[inline]` is a hint to run in place. A directive never changes
+what a function means in hardware.
 
-A call is shared only where the two are interchangeable, so the shared copy
-is used:
+A call is made only where the two are interchangeable, so these run in place
+whatever is asked for:
 
-- in process and testbench code; hardware drivers expand every call;
-- for a pure value function: no signal, storage or local reads, no foreign or
-  host calls, no run-time checks;
-- when every argument has a definite width (a kernel `integer` or `real`, or a
-  packed value);
-- when no metavalue (`'X'`, `'U'`, …) can reach a part of the body that reads
-  it; a body that leaves the logic domain first (`integer(x)`) is shared
-  whatever its arguments carry.
+- a function that waits, drives a signal or calls a foreign function;
+- a function with loops or changing locals, called in hardware;
+- an argument that is written to, where the place is a signal, has a range, is
+  an element or a slice of an array, or is read by another argument too;
+- a function that computes on logic values, where a metavalue (`'X'`, `'U'`,
+  …) may reach it.
 
-Otherwise the call is expanded, with the same result.
+A `-g` build calls every function of some size, so that a debugger can step
+into it.
 
 ### 3.5a Lint levels
 
@@ -1633,7 +1632,12 @@ A block is either all-explicit (form 1) or all-positional (form 2); the two
 cannot be mixed.
 
 A connection is concurrent, in an entity and in a test: `.a = x * 2` follows
-`x`, as `.a = x` does, for as long as the design runs. Its width and length
+`x`, as `.a = x` does, for as long as the design runs. As in VHDL, connecting
+a signal, a part of one (`.a = x[3..0]`) or a conversion of one
+(`.a = signed<8>(x)`, any function of one argument) takes no delta cycle: the
+port changes together with the signal, so a clock that passes through a part of
+a bus does not race with its data. Any other expression is a process of its
+own, and the port changes one delta later. Its width and length
 must be the port's: a slice of another width, or an array literal with another
 number of elements, is `E-P003`.
 
@@ -2943,11 +2947,27 @@ Semantics:
   numeric assignments, not implicit packed-vector resizes. The destination
   constraint governs validity and storage; widening sign-extends the value.
 - **Runtime range check**: every dynamic driver/update is checked before
-  destination truncation, and every scheduler settle validates stored ranged
-values. The first violation is latched even if a later clock edge returns the
-signal to range; the generated test executable fails with the signal path and
-declared domain. Checks cover both design-internal assignments and external
-testbench stimulus before either is narrowed to the destination storage.
+  destination truncation. A write that takes effect at once (to a local, or to
+  a testbench's own `let`) is checked where it is made: a value outside the
+  range stops the process there, as an index out of range does, and nothing
+  after it runs. A local's failure names that assignment; a testbench `let`'s
+  names its declaration, as stimulus does. A read of a ranged local therefore
+  always sees a value in its range, and an index of one needs no check of its
+  own when the range fits the array. A signal is checked as it commits, after
+  the delta, so a later write in the same delta can still return it to range,
+  and every scheduler settle validates stored ranged values. The first
+  violation is latched even if a later clock edge returns the signal to range;
+  the generated test executable fails with the signal path and declared
+  domain. Checks cover both design-internal assignments and external testbench
+  stimulus before either is narrowed to the destination storage.
+- **A range holds wherever its type is written**: for a struct's field, an
+  array's element, a tuple's part, an enum's payload, a function's parameter
+  and its result, also where the range comes in as a type argument
+  (`Pair<Byte>`). A whole value is checked when it is assigned or passed to a
+  type with narrower ranges: a `Vec<integer>` given to a `Vec<Byte>` stops the
+  process if one element does not fit. Not checked yet is a whole runtime array
+  whose elements are enums with a payload, or structs that hold a runtime
+  array.
 - `real<left..right>` documents and (later) checks the constraint; storage
   stays f64.
 - **Arithmetic failures** follow VHDL. `integer` is a mathematical value, so
@@ -3949,10 +3969,12 @@ the parameter's writable alias; subsequent reads observe immediate writes.
 Testbench functions may recurse. A function whose body is one value (`if`/
 `return` over operators and calls without effects: `fact`, `fib`, mutually
 recursive `even`/`odd`) calls one shared native copy, each call running only on
-the path its selection takes; recursion deep enough to exhaust the native stack
+the path its selection takes. So does one with loops and changing locals, if it
+keeps to its own locals. Recursion deep enough to exhaust the native stack
 fails the test, naming the function. Any other recursive function is expanded
-once and keeps a frame per call on the process's runtime stack, so loops,
-mutated locals, effects and `await` work inside it. A frame saves each local
+once and keeps a frame per call on the process's runtime stack, so `await`,
+signal writes, foreign calls and written parameters work inside it; in a `-g`
+build one with loops does too. A frame saves each local
 with its X/Z plane. Its parameters are copies, and a written parameter is
 copied back to its argument when the call returns, so a parameter still writes
 through to the caller's local as in a plain call (copy-in/copy-out: the same
@@ -4106,7 +4128,9 @@ An edge or condition may take a timeout, `for <time>`, as VHDL's
 passed, whichever is first, and the statements after it re-read the condition
 to tell which (`assert!(done == '1', "no response within 8 µs");`). The
 timeout must be a time, and a plain delay is not given one (`await 5ns for
-10ns` is an error). Edge
+10ns` is an error). A condition that holds already does not
+wait; one that does not is read again when something it reads changes, a signal
+or a variable of the test, as in VHDL's `wait until`. Edge
 and condition forms are driven by the background clocks — the scheduler steps
 the clocks until the trigger fires. The scheduler is compiled into the native
 test binary. (`wait`/`tick` remain for straight-line, self-clocked stimulus.)
