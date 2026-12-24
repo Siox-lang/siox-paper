@@ -819,6 +819,11 @@ module's own `attr test` is metadata (`attr test for X = …;`) and never makes
 a test.
 
 - `#[test]` compiles an entity into the `sioxc --test` executable.
+- `#[should_fail]` on a `#[test]` entity has the test pass exactly when it
+  fails. A test that could not be run at all does not count as failing.
+- `#[ignore]` on a `#[test]` entity leaves it out of a run, counted, until
+  `--ignored` or `--include-ignored` asks for it. Both need `#[test]`
+  (E-P006).
 - `#[allow(lint, …)]`, `#[warn(…)]`, `#[deny(…)]` and `#[forbid(…)]` set lint
   levels, as in rustc (below).
 - `#[inline]`, `#[inline(always)]` and `#[inline(never)]` on a function choose
@@ -2226,12 +2231,19 @@ An **associated type** is a type each impl names once, as Rust's. The
 trait declares it (`type Item;`) and uses it as `Self::Item`; an impl names
 it (`type Item = integer;`), and must name each one its trait declares. A
 type implements such a trait once, so the type a use means is never in
-doubt. (`I::Item` on a generic parameter is not supported yet.)
+doubt. `S::Item` on a bounded parameter (`fn first<S: Source>(s: S) ->
+Option<S::Item>`) is the type the argument's impl names. An associated type may
+be a type argument, as here and in `Option<Self::Item>`. An impl's methods are
+checked against the types it names: with `type Item = integer;`, a `->
+Self::Item` of the trait is `-> integer`.
+
+A **bound** holds through a generic impl when that impl's own bounds hold:
+`impl<T: Eq<T>> Eq<Vec<T>> for Vec<T>` makes a `Vec<Raw>` comparable only if
+`Raw` is. A `Vec<Vec<Raw>>` can be made and used all the same.
 
 **Iteration** goes through two core traits, as Rust's. `for x in c` takes
-`c.into_iter()` and, while the iterator is not `done()`, binds
-`x = it.next()`; an iterator passed to `for` is used as it is. Without
-`Option`, the end is `done()` rather than a `None` from `next()`. std's
+`c.into_iter()` and binds `x` to what the iterator's `next()` returns, until
+that is `None`; an iterator passed to `for` is used as it is. std's
 collections and `Range` implement `IntoIterator`; a user type can too.
 Arrays, `Vec` and range literals keep their built-in loop, which hardware
 unrolls.
@@ -2239,8 +2251,7 @@ unrolls.
 ```siox
 pub trait Iterator {
     type Item;
-    fn done() -> Bool;
-    fn next() -> Self::Item;
+    fn next() -> Option<Self::Item>;
 }
 pub trait IntoIterator {
     type Item;
@@ -2253,6 +2264,23 @@ for e in map { e.0; e.1; }     // BTreeMap: (key, value) in key order
 let r: Range = 3..1;
 for k in r { .. }              // 3, 2, 1
 ```
+
+An iterator of one's own:
+
+```siox
+pub struct Countdown { pub left: integer }
+impl Iterator for Countdown {
+    type Item = integer;
+    fn next() -> Option<integer> {
+        if self.left == 0 { return None; }
+        self.left = self.left - 1;
+        return Some(self.left + 1);
+    }
+}
+```
+
+Until 2026-12-24 the trait had `done()` too, and `next()` returned the item. An
+impl of that form is an error that says what to write.
 
 Indexing has two standard compile-time contracts. Built-in packed vectors and
 arrays use intrinsic lowering; other types fall back to these traits:
@@ -2965,9 +2993,8 @@ Semantics:
   and its result, also where the range comes in as a type argument
   (`Pair<Byte>`). A whole value is checked when it is assigned or passed to a
   type with narrower ranges: a `Vec<integer>` given to a `Vec<Byte>` stops the
-  process if one element does not fit. Not checked yet is a whole runtime array
-  whose elements are enums with a payload, or structs that hold a runtime
-  array.
+  process if one element does not fit, whatever the elements are: numbers,
+  enums with a payload, or structs, tuples and arrays that hold arrays.
 - `real<left..right>` documents and (later) checks the constraint; storage
   stays f64.
 - **Arithmetic failures** follow VHDL. `integer` is a mathematical value, so
@@ -3269,7 +3296,9 @@ impl Cpu {
   `core::prelude`; a user macro of the same name shadows one. Each expands to
   a compiler primitive, `builtin # assert(…)`, which only `core`'s macros may
   write. `error!("message")` fails the simulation unconditionally, like
-  Rust's `panic!`.
+  Rust's `panic!`. Written over these are `assert_eq!`, `assert_ne!`,
+  `matches!`, `unreachable!`, `todo!` and `eprint!`; `format!` and `write!`
+  make text ([std.md](std.md), `core::macros`).
 - **Expansion** happens after parsing and before name resolution, so
   generated code is checked exactly like handwritten code. A macro may invoke
   macros, at most 128 deep (rustc's default `recursion_limit`); an expansion

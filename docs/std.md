@@ -52,7 +52,7 @@ is a documented shim, and the declaration here is canonical.
 | `core::cmp`   |                                    | `Eq`, `Ord` (the comparisons, returning `Bool`), `Ordering` |
 | `core::convert` |                                  | `From` |
 | `core::default` |                                  | `Default` |
-| `core::macros` | `assert ... severity`             | `assert!`, `warn!`, `print!`, `format!`, `write!`, `error!`, `Severity` |
+| `core::macros` | `assert ... severity`             | `assert!`, `assert_eq!`, `assert_ne!`, `warn!`, `print!`, `eprint!`, `format!`, `write!`, `matches!`, `error!`, `unreachable!`, `todo!`, `Severity` |
 | `core::fmt`   | `'image`, `to_string`              | `Display`, `Formatter`: how a type prints (re-exported by `std::fmt` and both preludes) |
 | `core::attrs` | (attributes; VHDL has none)        | `precedence`, `lang`: the attributes the compiler reads |
 | `std::prelude`| (implicit `std.standard`)          | auto-loaded `Bit`/`Logic`, `unsigned`/`signed`/`sext`, `time`/`frequency`, `String`, `Vec` |
@@ -66,13 +66,14 @@ is a documented shim, and the declaration here is canonical.
 | `std::mem`    | (VHDL procedures with `inout`)     | `swap`, `replace`: move values between a testbench's places |
 | `std::numeric`| natural/positive subtypes        | ranged integers: `Byte`, `Short`, `Int`, `Long`, `Positive` |
 | `std::text`   | `'pos`/`'val`                    | encoding tables `Unicode`/`Ascii` |
-| `std::sim`    | std.standard `time`              | `time`, `frequency` + unit suffixes; FS..MS constants |
+| `std::sim`    | std.standard `time`              | `time`, `frequency` + unit suffixes; `now()`; FS..MS constants |
 | `std::sync`   | (vendor CDC macros)              | `Sync2`, `ResetSync`, `EdgeDetect`, `PulseSync` |
 | `std::fixed`  | ieee.fixed_pkg                   | `ufixed<W, F>`, `sfixed<W, F>` (W bits, F of them fraction), constructors from `real`/`integer` (`ufixed<8, 4>(2.5)`), `real(x)` |
 | `std::float`  | ieee.float_pkg                   | `float<W, M>` (`float<32, 23>` is binary32), constructors from `real`/`integer` (`float<32, 23>(1.5)`), `real(x)`, `+ - * /`, `std::math::sqrt`, comparisons, fixed-point conversions, `is_nan` … |
 | `std::linalg` | (none; VHDL-2008 has no package)  | `Vector<T, N>`, `Matrix<T, R, C>`, `Tensor<T, P, R, C>` over any number type: array conversions, `[]`, `+`, `-`, `scale`, `dot`, `cross` (N = 3, 7, also as the `cross` operator), `transpose`, `apply`, `*` (matrix, matrix-vector, dot, scalar) |
 | `std::ffi`    | (foreign interfaces)             | C scalar types for `extern "C"` signatures: `c_int`, `c_uint`, `c_long`, `c_float`, … |
-| `std::fs`     | textio / impure host I/O         | typed `read<T>` construction and `exists` fixture probes |
+| `std::fs`     | textio / impure host I/O         | typed `read<T>` construction, `exists` fixture probes, `write` and `append` |
+| `std::env`    | generics given at run time (`$plusargs`) | `arg`: arguments of the test executable |
 | `std::attrs`  | (attributes; VHDL has none)      | base metadata: `keep`, `top`, `clock`, `library`, `name` |
 
 ## `std::logic`
@@ -276,6 +277,37 @@ Timing is the built-in `await`: `await 10ns;` advances time, `await
 clk.rising();` waits for an edge, and `await cond;` waits for a condition.
 `await 10ns` also works in bare files through a fixed fallback table typed as
 `integer`. `stop()` and `finish()` are runtime-provided.
+
+`now() -> time` is the time of the current simulation cycle, as VHDL's `now`: it
+advances with an `await` and stays the same over the delta cycles at one time.
+It starts at `0ns` in each test. Testbench only.
+
+## `std::fs`
+
+| function | meaning |
+| --- | --- |
+| `read<T>(path)` | a file's contents as a `T` ("Current boundaries" below) |
+| `exists(path)` | whether there is such a file |
+| `write(path, text)` | make the file, or replace what it held |
+| `append(path, text)` | add to its end; makes it when there is none |
+
+`write` and `append` take two `String`s and are testbench only. The path is
+relative to the source file, as `read`'s is. The text is written as UTF-8,
+without a newline of its own. A file that cannot be written stops the test and
+names the path and the line of the call. An argument that fails (`v[9]` past
+the end) stops the test before the file is touched.
+
+```siox
+use std::fs;
+fs::write("result.csv", "cycle,value\n");
+fs::append("result.csv", format!("{},{}\n", cycle, value));
+```
+
+## `std::env`
+
+`arg(name: String) -> Option<String>` is the value of an argument given to the
+test executable as `--arg name=value`. `--arg name` gives `""`, one not given is
+`None`, and of one given twice the last counts. Testbench only.
 
 ## `std::rand`
 
@@ -586,6 +618,22 @@ assertions grow a severity argument:
 pub enum Severity { Note, Warning, Error, Failure }
 ```
 
+| macro | meaning |
+| --- | --- |
+| `assert_eq!(a, b, "fmt", args..)` | fail unless `a == b`; the message is optional |
+| `assert_ne!(a, b, "fmt", args..)` | fail unless `a != b` |
+| `matches!(x, pattern)` | whether `x` has the pattern, as a `Bool`; also in hardware |
+| `unreachable!("fmt", args..)` | fail: `internal error: entered unreachable code: ..` |
+| `todo!("fmt", args..)` | fail: `not yet implemented: ..` |
+| `eprint!("fmt", args..)` | the line `print!` would write, to standard error |
+| `write!(s, "fmt", args..)` | append to a `String` `s`, or to the output in `Display::fmt` |
+
+`assert_eq!` reports `assertion failed: left: 3, right: 4`, or with a message
+`message (left: 3, right: 4)`. The values print as `{:?}`; a type without that
+form is a compile error. Each operand is evaluated once, and the arguments of the
+message only on failure. An operand that is a literal takes the type of the other.
+`matches!` takes no `if` guard: siox patterns have none.
+
 ## `core::fmt` (re-exported by `std::fmt`)
 
 `Display` says how a type prints; `write!(f, "fmt", args)` appends to its
@@ -649,22 +697,30 @@ let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
   `IntoIterator` (core, in the prelude with `Iterator`): `VecDeque` and
   `LinkedList` front to back, `BTreeSet` ascending, `BinaryHeap` in heap
   order, `BTreeMap` as `(key, value)` pairs in key order. `to_vec()` copies a
-  collection's elements into a `Vec`.
+  collection's elements into a `Vec`. An iterator's `next()` returns
+  `Option<T>`; `q.into_iter()` gives one to step through by hand.
+- **Values.** A vector is a value wherever it is: in a variable, a field, a
+  tuple, an enum's payload, or an element of another collection. A copy has its
+  own elements, however deep. A `for` goes over the elements there were when it
+  started, also when its body takes some out.
 - **Lookups that can find nothing return `Option`**, as Rust's do: `Vec`'s
   `pop`, `first`, `last`; `VecDeque`'s and `LinkedList`'s `pop_front`,
   `pop_back`, `front`, `back` (and `VecDeque::get`); `BinaryHeap`'s `pop`,
   `peek`; `BTreeSet`'s `first`, `last`; `BTreeMap`'s `get`, `remove`. An index
   out of range in `Vec::insert`/`remove` still stops the test, as Rust
   panics.
-- **Written in std.** Every collection is ordinary siox over `Vec`
-  (`std/alloc/`). Simplifications with a known cost are marked `ponytail:` in
+- **Written in std.** `Vec<T>` is std's type over the runtime array `[T]`. The
+  array's own operations are the language's, as a slice's are in Rust: `v[i]`,
+  `v[a..b]`, `v::length`, `for x in v`, and a copy on assignment. What changes
+  its length is in std, over two intrinsics of `core::intrinsics`: `array_push`
+  (one more element) and `array_resize` (the first `n` elements). `pop`,
+  `truncate` and `clear` shorten the vector where it is. Every other collection
+  is ordinary siox over `Vec` (`std/alloc/`). Simplifications with a known cost are marked `ponytail:` in
   the source: the maps and sets search linearly, `VecDeque::push_front` with
   no room in front shifts the elements, and `String::push` copies the text.
 - **Not taken:** `Box`, `Rc`, `Arc`, `Weak`, `Cow`, the allocator interface
   (`Allocator`, `GlobalAlloc`, `Layout`) and raw-part methods (`as_ptr`,
   `from_raw_parts`): siox has no pointers or references.
-- **Not yet:** iterators over the collections, `to_string`, and the rest of
-  Rust's `Vec`/`String` API (`extend`, `contains`, `sort`, `split`, …).
 
 ## Current boundaries
 
