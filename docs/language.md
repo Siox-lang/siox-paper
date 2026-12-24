@@ -1632,6 +1632,11 @@ let c: Counter<W = 8> = {
 A block is either all-explicit (form 1) or all-positional (form 2); the two
 cannot be mixed.
 
+A connection is concurrent, in an entity and in a test: `.a = x * 2` follows
+`x`, as `.a = x` does, for as long as the design runs. Its width and length
+must be the port's: a slice of another width, or an array literal with another
+number of elements, is `E-P003`.
+
 **Post-declaration connection.** Instead of a connection block, an instance's
 ports may be wired after it is declared, addressing each port through the
 instance (the struct-field form). An input port is driven by assigning to it;
@@ -3107,6 +3112,11 @@ without an initializer takes its type's **default**, written `T::default()`:
 let p: Phase;          // == Phase::default(): the default Phase
 let n: unsigned<8>;        // == 0
 ```
+
+The initializer of a hardware signal is one constant of the declared type, as
+VHDL elaborates a default: literals, constants at any depth of a struct or an
+array, and calls that fold, with branches and loops. A port or a signal
+anywhere inside it is `E-P021`.
 
 **Group declaration.** One `let` may declare several names with one type and
 initializer, as VHDL's `signal a, b : bit := '0';` does. It is the sequence of
