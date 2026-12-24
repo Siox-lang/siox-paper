@@ -622,7 +622,7 @@ as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
 use std::collections::{BTreeMap, VecDeque};   // `Vec` and `String` are in the prelude
 
 let names: Vec<String> = ["alu"];
-let sizes: Vec<integer> = vec![8, 16, 32];
+let sizes: Vec<integer> = [8, 16, 32];
 let seen: BTreeMap<integer, String>;
 seen.insert(3, format!("{}-{}", names[0], 3));
 let queue: VecDeque<integer>;
@@ -631,9 +631,9 @@ let next: Option<integer> = queue.pop_front();   // Some(1)
 let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
 ```
 
-- **`vec![a, b, c]`** is a vector of its elements, as Rust's `vec!`, and
-  `vec![]` the empty one: it expands to the array literal, which a `Vec`
-  stored from takes as its elements.
+- **An array literal** starts a `Vec` where one is expected (`let v:
+  Vec<integer> = [1, 2, 3];`), `[]` the empty one; elsewhere
+  `Vec<integer>([1, 2, 3])` builds one. There is no `vec!`.
 - **Text.** A `[Char; N]` or literal assigns into a `String`, never the reverse;
   `String::from("abc")` and `String("abc")` build one in an expression.
   `format!("..", args)` is the text `print!` would write, as a `String`, and
