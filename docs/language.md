@@ -156,11 +156,13 @@ precise reference.
 - **Newtypes** — `enum B(A);` / `struct B(A);` reuse a representation under a
   new identity, with the derivation conversion synthesised automatically.
   Derivation never adds members or generally inherits behaviour; bigger types
-  are built by composition. A nominal newtype over `[T]` forwards constrained
-  blanket implementations declared for its array base. A newtype over an
-  array of its *own* type parameter (`struct Vector<T, N: integer>([T; N])`)
-  is no packed vector: it is a struct of one position, `.0`, holding the
-  array, as a tuple struct holds its positions.
+  are built by composition. A struct over an array (`struct Pair([unsigned<8>;
+  2]);`, generic or not) is an ordinary struct of one position, `.0`, holding
+  the array, as a tuple struct holds its positions. It is a **vector family**
+  — packed, sized `Word<8>` — only when declared `#[vector] struct
+  Word([Logic]);`, as std's `unsigned` and `signed` are (Rust's opt-in,
+  `#[repr(simd)]`). A vector family forwards constrained blanket
+  implementations declared for its array base.
 - Declarative attributes: declared `attr keep: Bool for let = false;`, bound
   `attr keep for probe = true;`, read `probe::keep`, including type-targeted
   ones. `#[…]` is only for compiler directives (`#[test]`).
@@ -679,21 +681,22 @@ type Pair<T> = Packet<T>;              // a generic alias
   module `core::macros` and the macro `assert!` never collide.
 - `type` names a type you could not name with a path: a sized vector, a
   ranged integer, an applied generic. The alias is transparent for type
-  identity; a distinct type is the newtype form, `struct Word([Bit]);`
-  (§3.28). A generic alias takes the same binder as other declarations and is
+  identity; a distinct type is the newtype form, `#[vector] struct
+  Word([Bit]);` for a vector family (§3.28). A generic alias takes the same binder as other declarations and is
   applied like its target: `Pair<unsigned<8>>` is `Packet<unsigned<8>>`,
   and `type Pair<A, B> = (A, B);` names a tuple (§3.7a).
   An alias also names its type's constructor: `Word(x)` for
   `type Word = unsigned<8>;` is `unsigned<8>(x)`.
-- **A struct whose parameters shape its base's index range** is that family
-  over the range: for `struct float<W: integer, M: integer>([Logic; W - M - 1 ..
-  0 - M]);`, `float<32, 23>` is `float` over `[8..-23]`, as a type and as a
+- **A `#[vector]` family whose parameters shape its base's index range** is
+  that family over the range: for `#[vector] struct float<W: integer, M:
+  integer>([Logic; W - M - 1 .. 0 - M]);`, `float<32, 23>` is `float` over `[8..-23]`, as a type and as a
   constructor (`float<32, 23>(1.5)`). The parameters are the only spelling —
   `float[8..-23]` written by hand is an error that names them — so `[...]`
   keeps meaning an array's size or range. Impls are written once for the
   family (`impl Mul<float, float> for float`) and read the range through
-  `self::high`/`self::low`. A base sized by a width (`struct Word<N:
-  integer>([Logic; N])`) keeps the ordinary generic meaning.
+  `self::high`/`self::low`. Without `#[vector]`, `struct Word<N:
+  integer>([Logic; N]);` is an ordinary generic struct holding its array as
+  `.0`.
 - A call's explicit generic arguments may be values as well as types, as a
   type's may: `float<32, 23>(1.5)`, `read<String>(path)`.
 - An applied type heads a path to its associated functions, and is their
@@ -822,6 +825,9 @@ a test.
   how the simulation runs its calls (below). Anywhere but on a `fn` they are
   an error, as is any other mode.
 - `#[derive(Eq, Ord)]` on a struct writes its comparison impls (below).
+- `#[vector]` on a newtype over an array makes it a vector family
+  (§3.28): `#[vector] struct Flags([Bit]);`. It takes no value. On anything
+  but a struct over an array (or over another family) it is `E-P043`.
 
 **`#[derive]` writes the impls a user would.** Before a struct, `#[derive(Eq)]`
 writes `impl Eq<S> for S` comparing field by field, and `#[derive(Ord)]`
@@ -916,9 +922,23 @@ impl Pipeline {
 - An unknown lint name is the `unknown_lints` warning, which can itself be
   allowed. `#[allow]` without a lint list is `E-P034`.
 
-**Nominal array families follow their base representation.** An array newtype
-such as `struct unsigned([Logic])` is an N-element nominal array without any
-marker trait. Types derived from that family inherit its representation. The
+**Vector families are declared with `#[vector]`.** A struct over an array is
+an ordinary struct: `struct Pair([unsigned<8>; 2]);` holds its array as `.0`
+(`let p: Pair = Pair([2, 3]); p.0[1]`), generic or not, in hardware and in a
+testbench. `#[vector] struct unsigned([Logic]);` instead declares a **vector
+family**: a packed N-element nominal array, sized in angle brackets
+(`unsigned<8>`, `unsigned<7..0>`), with indexing, slices, `::length` and the
+element-wise operators on the value itself. This is Rust's opt-in,
+`#[repr(simd)] struct Simd<T, N>([T; N])`, rather than a reading of the
+declaration's shape. The directive needs a newtype over an array of
+single-bit enum elements (`Logic`, `Bit`, a user enum); an array of anything
+else (`#[vector] struct P([unsigned<8>; 2]);`, `[T; 4]` over a type
+parameter) is a type error, and `#[vector]` on a function, an entity, a
+struct with a body or a newtype over a scalar is `E-P043`. Family syntax on a
+struct that lacks the directive (`Word<8>` for `struct Word([Logic]);`) is
+`E-P043` too, with a machine-applicable fix that adds `#[vector]`. A newtype
+over a family (`struct Byte(unsigned<8>);`) is itself a family and needs no
+directive. Types derived from a family inherit its representation. The
 compiler tracks **no signedness at all** — `unsigned` and
 `signed` have the same representation (`[Logic]`), and their difference is
 entirely their **operator impls**:
@@ -949,12 +969,12 @@ impl<T: And<T, T>> And<T, T> for [T] {
 }
 ```
 
-The generic parameter list precedes the trait, as in Rust. A nominal array
-newtype forwards such an implementation only when its scalar element satisfies
-the constraint. Thus `unsigned([Logic])` receives element-wise `Resolve` and
-`and` because `Logic` implements both, while `struct Codes([Code])` receives
-neither unless `Code` opts in. A direct impl on the nominal array takes
-precedence and is the mechanism used for signed-specific behavior.
+The generic parameter list precedes the trait, as in Rust. A vector family
+forwards such an implementation only when its scalar element satisfies the
+constraint. Thus `unsigned([Logic])` receives element-wise `Resolve` and
+`and` because `Logic` implements both, while `#[vector] struct
+Codes([Code]);` receives neither unless `Code` opts in. A direct impl on the
+family takes precedence and is the mechanism used for signed-specific behavior.
 Phase 1 lowers this form for `Resolve` and the core `and`/`or`/`not`
 contracts; other blanket array traits are rejected until their generic bodies
 can be monomorphized without an intrinsic lowering.
@@ -1148,7 +1168,8 @@ costs nothing beyond its elements. In hardware a tuple is wires.
 
 Not part of tuples: the unit type `()` (a function without a value has no
 return type), single-element tuples `(T,)`, named tuple structs
-(`struct Point(integer, integer)`; one-field newtypes already exist),
+(`struct Point(integer, integer)`; one-field newtypes already exist, and a
+one-field struct over an array, `struct Pair<T>([T; 2]);`, holds it as `.0`),
 destructuring in function parameters, and matching a tuple of vectors with
 one concatenated bit pattern (write a tuple pattern).
 
@@ -1193,6 +1214,10 @@ enum State {
     Done  = 3
 }
 ```
+
+A discriminant may be negative or leave gaps (`enum Step { Up = 1, Down = -5 }`);
+`integer(Step::Down)` is -5. Storage does not depend on the numbers: a value
+holds which variant it is, in as many bits as the count of variants needs.
 
 **Sum types.** A variant may carry data, by position or by name, as Rust's.
 Such an enum is a *sum type*: its variants are
@@ -1607,6 +1632,11 @@ let c: Counter<W = 8> = {
 A block is either all-explicit (form 1) or all-positional (form 2); the two
 cannot be mixed.
 
+A connection is concurrent, in an entity and in a test: `.a = x * 2` follows
+`x`, as `.a = x` does, for as long as the design runs. Its width and length
+must be the port's: a slice of another width, or an array literal with another
+number of elements, is `E-P003`.
+
 **Post-declaration connection.** Instead of a connection block, an instance's
 ports may be wired after it is declared, addressing each port through the
 instance (the struct-field form). An input port is driven by assigning to it;
@@ -1715,7 +1745,13 @@ Diagnostics and resolution:
   assignment unobservable. It does not apply to `#[test]` stimulus: native
   test executables settle after each connected-signal write, so adjacent writes
   can intentionally form an observable pulse without an intervening `await`.
-- Missing default assignment that creates latch-like behavior.
+- Missing default assignment that creates latch-like behavior. What a process
+  does not write holds, as in VHDL, element by element: with `if en == '1' {
+  r[3..0] = d[3..0]; }` the low half keeps its value while `en` is `'0'`,
+  whatever else drives the rest of `r`. After a write at a run-time index
+  (`r[i] = v`), elements written earlier hold when `i` moves on. An element
+  several processes write is released by each that does not write it. Bits of
+  a partly written vector that nothing drives read `'Z'` from the start.
 - Multiple unrelated driver contexts fold through the signal type's
   `impl Resolve`; this is explicit type-defined behavior and is legal.
 - Multiple unrelated contexts on a type without `Resolve` are conflicting
@@ -2121,7 +2157,9 @@ A view on an array type applies to each element, as a port's direction applies
 to each element of an array port. `down: [Bus; N] Requester` is `N` elements of
 `Bus Requester`: `down[i]` is the applied view, so an implementation may write
 `down[i]`'s `out` leaves, may not write its `in` leaves, and may read any
-element at a run-time index. A parent connects the whole array to a
+element at a run-time index. An array connects to a port **by position**, as
+an assignment does: `[T; 4]` on a `[T; 3..0]` port puts element 0 at
+label 3. A parent connects the whole array to a
 `let wires: [Bus; N];` and each element to its endpoint:
 
 ```siox
@@ -2990,8 +3028,10 @@ while being a distinct type. `type` stays an exact alias; parentheses make a
 
 ```siox
 enum Logic(ULogic);             // same variants, new type (gains its own impls)
-struct Word([Bit]);             // a newtype over an array
+#[vector]
+struct Word([Bit]);             // a vector family: a packed newtype over an array
 struct Meter(real);             // a newtype over a scalar
+struct Pair([Meter; 2]);        // no directive: an ordinary struct, `.0` is the array
 ```
 
 The parentheses are the same ones the type's constructor takes: `struct
@@ -3053,7 +3093,7 @@ including between two unrelated types whose values happen to line up, such as
 dispatches to. Because the mechanism is a constructor call, a conversion is
 always visible at the site.
 
-**A sized family's constructor.** For an array family, `[T; range](x)` — or
+**A sized family's constructor.** For a `#[vector]` family, `T<range>(x)` — or
 `T<args>(x)` for a family shaped by its parameters (§3.4) — is the kernel's
 raw resize (`unsigned<16>(x)`) unless the family declares
 `impl From<S> for T` for the argument's type: then it calls that impl, whose
@@ -3080,6 +3120,11 @@ without an initializer takes its type's **default**, written `T::default()`:
 let p: Phase;          // == Phase::default(): the default Phase
 let n: unsigned<8>;        // == 0
 ```
+
+The initializer of a hardware signal is one constant of the declared type, as
+VHDL elaborates a default: literals, constants at any depth of a struct or an
+array, and calls that fold, with branches and loops. A port or a signal
+anywhere inside it is `E-P021`.
 
 **Group declaration.** One `let` may declare several names with one type and
 initializer, as VHDL's `signal a, b : bit := '0';` does. It is the sequence of
@@ -3654,7 +3699,7 @@ Simulate Phase 1 digital designs.
 6. Evaluate event-controlled blocks.
 7. Queue next-state updates.
 8. Commit next-state updates.
-9. Repeat delta cycles until stable.
+9. Repeat delta cycles until stable, or fail the test at the delta limit.
 10. Advance simulation time when requested by test/stimulus.
 ```
 
@@ -3995,7 +4040,9 @@ parameter (a body-level `let` of the same name shadows it). Any array iterates
 directly, Python-style — length is the `'length` system attribute. It is an
 elaboration-time fact for declared arrays and a runtime value for an
 `String` returned by `read<String>`. Other scalar values are not
-iterable.
+iterable. A hardware process does not lower a loop over an array's elements
+yet: it is `E-P017`, and an index loop over a constant range does the same
+work.
 
 `while cond { … }` repeats while its condition holds, tested before each pass
 and read through `Condition` as an `if` is. Its length is decided at run time,

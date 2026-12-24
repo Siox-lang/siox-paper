@@ -187,7 +187,7 @@ system `Bool` type (`true`/`false`), applied only in condition position.
 `Bit`/`Bool` opt in; `Logic` deliberately does not.
 
 `Resolve` and the core `and`/`or`/`not` operators have constrained blanket
-implementations for `[T]`. Nominal array newtypes forward them when their
+implementations for `[T]`. `#[vector]` families forward them when their
 element type implements the scalar contract. Consequently `unsigned` and
 `signed` reuse `Logic` resolution and truth tables without duplicate forwarding
 impls; their arithmetic and signed interpretation remain nominal impls in
@@ -394,8 +394,8 @@ Fixed-point numbers after VHDL-2008's `fixed_pkg`. The parameters are the
 format: `ufixed<W, F>` has `W` bits, `F` of them fraction, so `ufixed<8, 4>` is
 4.4 and `sfixed<16, 8>` is 8.8 two's complement. Inside, the word is indexed
 as VHDL's is (`ufixed<8, 4>` runs 3..-4), so an impl reads `self::high + 1`
-integer and `-self::low` fraction bits. Both are newtypes over `[Logic]`, like
-`unsigned` and `signed`.
+integer and `-self::low` fraction bits. Both are `#[vector]` families over
+`[Logic]`, like `unsigned`, `signed` and `std::float`'s `float`.
 
 ```siox
 use std::fixed::{ufixed, sfixed};
@@ -619,10 +619,10 @@ as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
 | `LinkedList<T>` | `collections::LinkedList` | | over a `VecDeque`: Rust's list API |
 
 ```siox
-use std::collections::{BTreeMap, VecDeque};   // `Vec`, `vec!` and `String` are in the prelude
+use std::collections::{BTreeMap, VecDeque};   // `Vec` and `String` are in the prelude
 
-let names: Vec<String> = vec!["alu"];
-let sizes: Vec<integer> = vec![8, 16, 32];
+let names: Vec<String> = ["alu"];
+let sizes: Vec<integer> = [8, 16, 32];
 let seen: BTreeMap<integer, String>;
 seen.insert(3, format!("{}-{}", names[0], 3));
 let queue: VecDeque<integer>;
@@ -631,10 +631,11 @@ let next: Option<integer> = queue.pop_front();   // Some(1)
 let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
 ```
 
-- **`vec![a, b, c]`** is a vector of its elements, as Rust's `vec!`, and
-  `vec![]` the empty one: it expands to the array literal, which a `Vec`
-  stored from takes as its elements.
-- **Text.** A `[Char; N]` or literal assigns into a `String`, never the reverse.
+- **An array literal** starts a `Vec` where one is expected (`let v:
+  Vec<integer> = [1, 2, 3];`), `[]` the empty one; elsewhere
+  `Vec<integer>([1, 2, 3])` builds one. There is no `vec!`.
+- **Text.** A `[Char; N]` or literal assigns into a `String`, never the reverse;
+  `String::from("abc")` and `String("abc")` build one in an expression.
   `format!("..", args)` is the text `print!` would write, as a `String`, and
   so is `x.to_string()` (std's `ToString`, a blanket impl: every value has
   it, a `Display` impl decides how a struct reads).
