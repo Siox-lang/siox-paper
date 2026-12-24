@@ -2244,9 +2244,17 @@ be a type argument, as here and in `Option<Self::Item>`. An impl's methods are
 checked against the types it names: with `type Item = integer;`, a `->
 Self::Item` of the trait is `-> integer`.
 
+`T::f(x)` in a generic body calls the static function of the type bound to `T`, and
+`T::default()` is that type's default value. A type may implement one trait for
+several sources (`TryFrom<integer>` and `TryFrom<natural>`); the argument's type
+selects the impl. A character or text literal passed to a parameter written `T`
+takes the type bound to `T`: `bits.contains('1')` compares a `Bit`.
+
 A **bound** holds through a generic impl when that impl's own bounds hold:
 `impl<T: Eq<T>> Eq<Vec<T>> for Vec<T>` makes a `Vec<Raw>` comparable only if
-`Raw` is. A `Vec<Vec<Raw>>` can be made and used all the same.
+`Raw` is. A `Vec<Vec<Raw>>` can be made and used all the same. An enum and
+`String` satisfy `Eq`; a tuple, a plain array and `Char` do not satisfy the
+arithmetic traits.
 
 **Iteration** goes through two core traits, as Rust's. `for x in c` takes
 `c.into_iter()` and binds `x` to what the iterator's `next()` returns, until

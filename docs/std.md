@@ -50,7 +50,8 @@ is a documented shim, and the declaration here is canonical.
 | `core::primitive` | std.standard `boolean`            | `Bool` |
 | `core::ops`   | (operators are VHDL functions)     | `Add`, `Sub`, `Mul`, `Div`, `Rem`, `Shl`, `Shr`, `And`, `Or`, `Not`, `Neg`, `BinaryOperator`, `UnaryOperator`, `Prefix`, `Suffix`, `Index`, `IndexAssign`, `Range`, `Boolean`, `Resolve`, `LogicEncoding` |
 | `core::cmp`   |                                    | `Eq`, `Ord` (the comparisons, returning `Bool`), `Ordering` |
-| `core::convert` |                                  | `From` |
+| `core::convert` |                                  | `From`, `Into`, `TryFrom`, `TryInto` |
+| `core::option`, `core::result` |                   | `Option`, `Result` |
 | `core::default` |                                  | `Default` |
 | `core::macros` | `assert ... severity`             | `assert!`, `assert_eq!`, `assert_ne!`, `warn!`, `print!`, `eprint!`, `format!`, `write!`, `matches!`, `error!`, `unreachable!`, `todo!`, `Severity` |
 | `core::fmt`   | `'image`, `to_string`              | `Display`, `Formatter`: how a type prints (re-exported by `std::fmt` and both preludes) |
@@ -62,8 +63,8 @@ is a documented shim, and the declaration here is canonical.
 | `std::logic`  | std.standard + ieee.std_logic_1164 | `Bit`, `ULogic`, `Logic` and their operators; resolution and logic tables |
 | `std::bits`   | ieee.numeric_std                 | `unsigned<N>` / `signed<N>` operators as `Add`/`Sub`/… impls, `Eq`/`Ord` (signed compares signed) |
 | `std::ops`    | (operators are functions in VHDL packages) | re-exports `core::ops` |
-| `std::math`   | ieee.math_complex                | `Complex` over `real`, `+`/`-` impls, the `i` suffix |
-| `std::mem`    | (VHDL procedures with `inout`)     | `swap`, `replace`: move values between a testbench's places |
+| `std::math`   | ieee.math_real, ieee.math_complex | the real functions, `PI`, `E`; `Complex` over `real`, `+`/`-` impls, the `i` suffix |
+| `std::mem`    | (VHDL procedures with `inout`)     | `swap`, `replace`, `take`: move values between a testbench's places |
 | `std::numeric`| natural/positive subtypes        | ranged integers: `Byte`, `Short`, `Int`, `Long`, `Positive` |
 | `std::text`   | `'pos`/`'val`                    | encoding tables `Unicode`/`Ascii` |
 | `std::sim`    | std.standard `time`              | `time`, `frequency` + unit suffixes; `now()`; FS..MS constants |
@@ -155,7 +156,10 @@ testbenches, at any width:
 | `reverse_bits()` | both | the bits in the opposite order |
 | `pow(exp)` | both | `self` to the power `exp`, wrapping like `*` |
 | `saturating_add(rhs)`, `saturating_sub(rhs)` | both | the sum / difference, held at the type's bounds instead of wrapping |
-| `checked_add(rhs)`, `checked_sub(rhs)`, `checked_mul(rhs)` | `unsigned`, `signed` | the result as `Some(..)`, or `None` where it would wrap |
+| `saturating_mul(rhs)` | `unsigned`, `signed` | the product, held at the type's bounds |
+| `checked_add`, `checked_sub`, `checked_mul`, `checked_div`, `checked_rem`, `checked_neg`, `checked_shl`, `checked_shr`, `checked_pow` | `unsigned`, `signed` | the result as `Some(..)`, or `None` where it would wrap or has none; `signed` also `checked_abs` |
+| `overflowing_add(rhs)`, `overflowing_sub(rhs)`, `overflowing_mul(rhs)` | `unsigned`, `signed` | the wrapped result and whether it wrapped |
+| `unsigned<8>::from_str_radix(text, radix)` | `unsigned`, `signed` | a `Result`; a radix outside 2..36 stops the test |
 | `rotate_left(n)`, `rotate_right(n)` | `unsigned` | shifted, with the bits off one end coming in at the other |
 | `is_power_of_two()` | `unsigned` | `Bool`: exactly one bit set |
 | `next_power_of_two()` | `unsigned` | the smallest power of two not below `self`; 1 for zero, zero when it does not fit |
@@ -204,6 +208,38 @@ by its symbol argument, its `suffix` method inlined at the use site (`10ns` →
 a `time`); two loaded types defining one suffix is an ambiguity error. See
 spec 3.24/3.25.
 
+## `core::option` and `core::result`
+
+`Option<T>` and `Result<T, E>`, in the prelude, with Rust's methods as far as
+they take no closure (siox has none, so no `map` or `and_then`):
+
+| type | methods |
+| --- | --- |
+| `Option` | `is_some`, `is_none`, `unwrap`, `expect`, `unwrap_or`, `unwrap_or_default`, `and`, `or`, `xor`, `ok_or`, `zip`, `take`, `replace`, `flatten` |
+| `Result` | `is_ok`, `is_err`, `unwrap`, `unwrap_err`, `expect`, `expect_err`, `unwrap_or`, `unwrap_or_default`, `ok`, `err`, `and`, `or`, `flatten` |
+
+Both compare with `==` where their contents do.
+
+**Conversions that can fail.** `T::try_from(v)` and `v.try_into()` give a `Result`:
+between `integer` and `natural`, between `integer` and the packed numbers, among
+the packed numbers, and from `integer` to `Char`. The errors are
+`TryFromIntError` (`std::num`) and `CharTryFromError` (`std::char`). The type
+sought comes from where the result is stored:
+
+```siox
+let r: Result<unsigned<8>, TryFromIntError> = n.try_into();
+```
+
+## Methods of fixed arrays
+
+`[T; N]` has `contains`, `position`, `count`, `reverse`, `fill`, `swap`, `sum`,
+`min`, `max`, `sort` and `binary_search`, each where its elements allow it
+(`core::array`). They return their result at once: there are no iterator
+adapters. All but `sort` and `binary_search` work in hardware. `sum` has the
+elements' type and wraps where its `+` does. `min` and `max` give an `Option`;
+hardware reads it with `unwrap_or`, since `unwrap` asserts. `count(value)` counts
+the elements equal to `value`.
+
 ## `std::math`
 
 ```siox
@@ -228,7 +264,10 @@ emitted as LLVM's own intrinsics, as nvc builds in `ieee.math_real`:
 | `clamp(v, lo, hi)` | `v` held to `lo..hi` (Rust's `Ord::clamp`) |
 | `cmp(a, b)` | an `Ordering`: `Less`, `Equal` or `Greater` (Rust's `Ord::cmp`); unordered values, such as a NaN, compare `Equal` |
 | `sqrt(x)` | the square root of a `real`, `float`, `ufixed` or `sfixed` (trait `Sqrt`) |
-| `sin`, `cos`, `exp`, `log`, `pow`, `floor`, `ceil`, `round` | on `real`, built in |
+| `sin`, `cos`, `exp`, `log`, `pow`, `floor`, `ceil`, `round` | on `real`, built in; `log` is the natural logarithm |
+| `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh` | on `real` |
+| `ln`, `log10`, `log2`, `hypot`, `cbrt` | on `real` |
+| `trunc`, `fract`, `signum`, `to_degrees`, `to_radians` | on `real` |
 | `core::intrinsics::to_bits(x)` | a `real`'s IEEE-754 bit pattern as a `natural` (rustc's `f64::to_bits`); `unsigned<64>(x)` converts the number instead |
 | `PI`, `E` | `real` constants |
 
@@ -237,6 +276,9 @@ emitted as LLVM's own intrinsics, as nvc builds in `ieee.math_real`:
 (`abs`, `min`, `max`) — and inline with the argument type's own operators.
 `abs` of a `float` is `-x` below zero, so `abs(-0.0)` stays `-0.0` (equal to
 `+0.0`) and a NaN keeps its sign.
+
+A function LLVM has no intrinsic for comes from the C library, so its last bit
+may differ between systems. None of the built-in functions can be used in a `const`.
 
 `sqrt` dispatches through the trait `Sqrt` (`fn sqrt() -> Self`), which
 each number type implements beside its declaration, as it implements its
@@ -254,11 +296,12 @@ let q: ufixed<8, 4> = sqrt(u);     // sqrt(2) is 1.4375, the nearest sixteenth
 ```siox
 pub fn swap<T>(a: T, b: T);                // exchange the two values
 pub fn replace<T>(dest: T, value: T) -> T; // store `value`, return the old one
+pub fn take<T>(dest: T) -> T;              // the same, storing `T::default()`
 ```
 
 As Rust's `core::mem`. A testbench function's parameters are its caller's
 places, so `swap(a, b)` exchanges two variables, struct values or testbench
-signals. In hardware a function cannot write its arguments, so neither has a
+signals. In hardware a function cannot write its arguments, so none has a
 hardware form.
 
 ## `std::sim`
@@ -333,6 +376,12 @@ its 7-bit prefix. The tables are structs with associated functions, so other
 encodings can be added the same way. Fixed text, `[Char; N]`, takes its length
 from an explicit size (`[Char; 5]`) or from the literal that initializes it
 (`let s: [Char] = "hello";` is a `[Char; 5]`).
+
+**Methods of `Char`**, as Rust's, also in hardware: `is_digit(radix)`,
+`to_digit(radix)`, `Char::from_digit(n, radix)`, `is_alphabetic`,
+`is_alphanumeric`, `is_whitespace`, `is_uppercase`, `is_lowercase`,
+`to_uppercase`, `to_lowercase`. Letters are those of ASCII and Latin-1. A case
+method returns one `Char`, so `'ß'` stays.
 
 ## `std::numeric`
 
@@ -658,8 +707,8 @@ as `std::vec`, `std::string` and `std::collections`, as Rust's std does.
 
 | type | Rust | SystemVerilog | methods |
 | ---- | ---- | ------------- | ------- |
-| `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `swap_remove`, `truncate`, `extend`, `first`, `last`, `len`, `is_empty`, `clear`, `reverse`, `join`, `to_vec`; with `T: Eq<T>` `contains`, `dedup`, `==`; with `T: Ord<T>` `sort` (stable); `v[i]`, `v::length`, `for x in v` |
-| `String` | `alloc::string::String` | `string` | `push`, `push_str`, `len`, `is_empty`, `clear`, `contains`, `starts_with`, `ends_with`, `trim`, `to_uppercase`/`to_lowercase` (ASCII), `replace`, `split` (a `Vec<String>`), `repeat`; `s[i]` (a `Char`), `s[a..b]` (a `String`), `==` with `String` or `[Char; N]`, `{}`, `for c in s` |
+| `Vec<T>` | `alloc::vec::Vec` | dynamic array `T d[]` | `push`, `pop`, `insert`, `remove`, `swap_remove`, `truncate`, `extend`, `first`, `last`, `len`, `is_empty`, `clear`, `reverse`, `fill`, `swap`, `join`, `to_vec`; with `T: Eq<T>` `contains`, `position`, `count`, `dedup`, `==`; with `T: Ord<T>` `sort` (stable), `binary_search`, `min`, `max`; with `T: Add` `sum`; `v[i]`, `v::length`, `for x in v` |
+| `String` | `alloc::string::String` | `string` | `push`, `push_str`, `len`, `is_empty`, `clear`, `contains`, `starts_with`, `ends_with`, `find`, `trim`, `trim_start`, `trim_end`, `strip_prefix`, `strip_suffix`, `to_uppercase`/`to_lowercase` (ASCII), `replace`, `split`, `lines`, `split_whitespace` (each a `Vec<String>`), `repeat`, `parse`; `s[i]` (a `Char`), `s[a..b]` (a `String`), `==` with `String` or `[Char; N]`, `{}`, `for c in s` |
 | `VecDeque<T>` | `collections::VecDeque` | queue `T q[$]` | `push_back`, `push_front`, `pop_front`, `pop_back`, `front`, `back`, `get`, `len`, `is_empty`, `clear` |
 | `BTreeMap<K, V>` | `collections::BTreeMap` | associative array | `insert`, `get`, `contains_key`, `remove`, `keys`, `values`, `len`, `is_empty`, `clear` |
 | `BTreeSet<T>` | `collections::BTreeSet` | | `insert`, `remove` (both report a change), `contains`, `first`, `last`, `to_vec`, `len`, `is_empty`, `clear` |
@@ -686,7 +735,12 @@ let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
   `String::from("abc")` and `String("abc")` build one in an expression.
   `format!("..", args)` is the text `print!` would write, as a `String`, and
   so is `x.to_string()` (std's `ToString`, a blanket impl: every value has
-  it, a `Display` impl decides how a struct reads).
+  it, a `Display` impl decides how a struct reads). Positions in a text count
+  characters, not bytes.
+- **Numbers from text.** `s.parse()` gives a `Result` of any type with `FromStr`:
+  `integer`, `natural`, `unsigned`, `signed`, `Bool` and `real` (rounded to the
+  nearest). Which one comes from where the result is stored: `let n:
+  Result<integer, ParseIntError> = s.parse();`.
 - **Ordered maps.** `BTreeMap` and `BTreeSet` keep their keys in order, so
   iteration reproduces run to run. Keys need `Ord`. `String` has one: by
   character, a prefix first, as Rust's (`"" < "a" < "ab" < "b"`), so it keys
@@ -715,9 +769,10 @@ let first: integer = queue.front().unwrap_or(-1);  // -1: now empty
   its length is in std, over two intrinsics of `core::intrinsics`: `array_push`
   (one more element) and `array_resize` (the first `n` elements). `pop`,
   `truncate` and `clear` shorten the vector where it is. Every other collection
-  is ordinary siox over `Vec` (`std/alloc/`). Simplifications with a known cost are marked `ponytail:` in
-  the source: the maps and sets search linearly, `VecDeque::push_front` with
-  no room in front shifts the elements, and `String::push` copies the text.
+  is ordinary siox over `Vec` (`std/alloc/`). Simplifications with a
+  known cost are marked `ponytail:` in the source: the maps and sets search
+  linearly, `VecDeque::push_front` with no room in front shifts the elements, and
+  `String::push` copies the text.
 - **Not taken:** `Box`, `Rc`, `Arc`, `Weak`, `Cow`, the allocator interface
   (`Allocator`, `GlobalAlloc`, `Layout`) and raw-part methods (`as_ptr`,
   `from_raw_parts`): siox has no pointers or references.
