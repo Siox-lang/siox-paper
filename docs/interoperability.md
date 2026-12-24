@@ -516,8 +516,8 @@ stable crate/declaration/type identities, typed generic bodies and native
 codegen units. Metadata-only output is not linkable object code. Package aliases
 and version isolation depend on the stable identity contract, while hardware
 units additionally need per-instance storage, scheduler and debug relocation.
-See [the compiler implementation plan](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/compiler-foundations.md#6-compiled-libraries-and-subparts-rustc-style)
-for the target contracts and acceptance sequence. They are not implemented yet;
+See [the compiled libraries proposal](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/compiled-libraries.md)
+for the design and its steps. They are not implemented yet;
 current dependencies must still be supplied as source modules.
 
 This follows the separation documented in [rustc's dependency flags](https://doc.rust-lang.org/rustc/command-line-arguments.html#--extern-specify-where-an-external-library-is-located),

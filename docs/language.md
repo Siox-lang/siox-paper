@@ -840,7 +840,8 @@ writes `lt`/`le` comparing the fields lexicographically in declared order;
 `ne`, `gt` and `ge` keep the traits' defaults. A generic struct derives for
 every instance (`impl<A, B> Eq<Pair<A, B>> for Pair<A, B>`), and a newtype
 compares its value as its base. The impls belong to the struct's module, so
-coherence is never in question, and an error in one (a field whose type has no
+coherence is never in question; the trait is always `core`'s, also beside a
+trait `Eq` of the module's own. An error in one (a field whose type has no
 `==`) is shown in the written code, noted with the derive it came from. Any
 other trait, and a generic newtype for now, is `E-P040`. `Resolve` does not
 derive: a struct with fields has no `Resolve` impl, because a driven struct
@@ -1266,6 +1267,10 @@ find nothing), an expected failure with a reason a `Result<T, E>`, and a bug
 stops the test (`unwrap`, `assert!`). Catching one is a `match` where it is
 handled.
 
+Bare `Some`, `None`, `Ok` and `Err` always mean `core`'s variants, also in a
+module with an `Option` or `Result` of its own; those are written
+`Option::None`.
+
 **`?` passes a `None` or `Err` up.** In a function returning an `Option` or a
 `Result`, `e?` is the value inside `e`, or returns `None` / `Err(error)` from
 the function at once. The error converts to the function's through an `Into`,
@@ -1461,6 +1466,8 @@ if clk.rising() {
 ```
 
 The compiler recognizes that `clk.rising()` depends on `clk::event`, so the block is event-controlled.
+What counts is that the method reads `::event`, not its name: a `rising` of a
+type of one's own that does not read it is an ordinary condition.
 
 ---
 
@@ -2694,9 +2701,8 @@ impl Suffix<"ns", integer> for time {
 ```
 
 Two loaded types defining the same suffix is an ambiguity error at the use
-site. An unknown suffix is an error; a fixed fs/Hz scale table (typing the
-literal as `integer`) backs bare files that load no `Suffix` impls, e.g.
-`await 10ns` without imports.
+site. An unknown suffix is an error. The time and frequency suffixes are declared
+by `std::sim` like any other, so a compilation without std has none.
 
 A one-letter prefix glued to a string is a bit-string literal (VHDL-style),
 a sized `unsigned` constant. Prefixes are *radix conversions* — the compiler names
@@ -2970,7 +2976,12 @@ Semantics:
 - **Storage width** derives from the range: the smallest width whose
   domain covers it (two's complement when the range dips below zero).
   `integer<0..255>` is 8 bits; `integer<0..1114111>` is 21.
-- **Constant range check**: `let b: Byte = 300;` is a compile-time error.
+- **Constant range check**: `let b: Byte = 300;` is a compile-time error, and so
+  is a named constant that does not fit (`const BIG: integer = 300; let b: Byte =
+  BIG;`).
+- **One evaluation of constants**: an array length, a range's bound, a generic
+  argument, a `const`, a generate condition and a pattern accept the same
+  expressions and give the same values.
 - Assignments between differently constrained `integer` values are ordinary
   numeric assignments, not implicit packed-vector resizes. The destination
   constraint governs validity and storage; widening sign-extends the value.
@@ -3299,6 +3310,8 @@ impl Cpu {
   Rust's `panic!`. Written over these are `assert_eq!`, `assert_ne!`,
   `matches!`, `unreachable!`, `todo!` and `eprint!`; `format!` and `write!`
   make text ([std.md](std.md), `core::macros`).
+  A function of your own called `print`, `assert`, `stop` or `read` is an
+  ordinary function; `print(x)` calls it and `print!(..)` is the macro.
 - **Expansion** happens after parsing and before name resolution, so
   generated code is checked exactly like handwritten code. A macro may invoke
   macros, at most 128 deep (rustc's default `recursion_limit`); an expansion
