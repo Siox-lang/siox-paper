@@ -23,12 +23,25 @@ A **settle** evaluates one delta cycle over the signal state (`cur`, `old`, and
 per-signal `event` flags):
 
 1. Evaluate combinational drivers to a **fixpoint** (re-run until nothing
-   changes; a non-converging loop is caught and warned, not hung).
+   changes).
 2. Snapshot the settled values and mark `event[i]` where `cur != old`.
 3. Fire event blocks—each computes its next state from the **pre-commit**
    values (so `x::old` and same-cycle reads see the value before the edge).
 4. Commit next-state writes, advance `old` to the snapshot, and start another
    delta if the commit or a derived connection changed anything.
+
+**A design that never settles fails.** `q = en and not q;` changes in every
+delta cycle, so time could never advance. After 10000 delta cycles without
+time moving, NVC's default, the test fails and names the signals that still
+change and where they are declared. `--stop-delta=N` on the test executable
+sets another limit, and `0` removes it.
+
+**A port adds no delta.** A port connected to a whole signal of the same type
+is that signal, at every level of nesting, as in a VHDL port map; a waveform
+declares it as an alias. A clock that passes several ports therefore reaches
+a register in the same delta cycle as one that passes none. A connection to
+an element or a slice, with a conversion, or to a port whose range must be
+checked is still a copy, one delta later.
 
 This is exact simulation: the value, the delta-cycle order, and every observed
 event are the semantic contract. Nothing about *how* a value is stored may

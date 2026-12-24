@@ -1215,6 +1215,10 @@ enum State {
 }
 ```
 
+A discriminant may be negative or leave gaps (`enum Step { Up = 1, Down = -5 }`);
+`integer(Step::Down)` is -5. Storage does not depend on the numbers: a value
+holds which variant it is, in as many bits as the count of variants needs.
+
 **Sum types.** A variant may carry data, by position or by name, as Rust's.
 Such an enum is a *sum type*: its variants are
 names only, with no character variants and no explicit discriminants, and it
@@ -1736,7 +1740,13 @@ Diagnostics and resolution:
   assignment unobservable. It does not apply to `#[test]` stimulus: native
   test executables settle after each connected-signal write, so adjacent writes
   can intentionally form an observable pulse without an intervening `await`.
-- Missing default assignment that creates latch-like behavior.
+- Missing default assignment that creates latch-like behavior. What a process
+  does not write holds, as in VHDL, element by element: with `if en == '1' {
+  r[3..0] = d[3..0]; }` the low half keeps its value while `en` is `'0'`,
+  whatever else drives the rest of `r`. After a write at a run-time index
+  (`r[i] = v`), elements written earlier hold when `i` moves on. An element
+  several processes write is released by each that does not write it. Bits of
+  a partly written vector that nothing drives read `'Z'` from the start.
 - Multiple unrelated driver contexts fold through the signal type's
   `impl Resolve`; this is explicit type-defined behavior and is legal.
 - Multiple unrelated contexts on a type without `Resolve` are conflicting
@@ -2142,7 +2152,9 @@ A view on an array type applies to each element, as a port's direction applies
 to each element of an array port. `down: [Bus; N] Requester` is `N` elements of
 `Bus Requester`: `down[i]` is the applied view, so an implementation may write
 `down[i]`'s `out` leaves, may not write its `in` leaves, and may read any
-element at a run-time index. A parent connects the whole array to a
+element at a run-time index. An array connects to a port **by position**, as
+an assignment does: `[T; 4]` on a `[T; 3..0]` port puts element 0 at
+label 3. A parent connects the whole array to a
 `let wires: [Bus; N];` and each element to its endpoint:
 
 ```siox
@@ -3669,7 +3681,7 @@ Simulate Phase 1 digital designs.
 6. Evaluate event-controlled blocks.
 7. Queue next-state updates.
 8. Commit next-state updates.
-9. Repeat delta cycles until stable.
+9. Repeat delta cycles until stable, or fail the test at the delta limit.
 10. Advance simulation time when requested by test/stimulus.
 ```
 
@@ -4010,7 +4022,9 @@ parameter (a body-level `let` of the same name shadows it). Any array iterates
 directly, Python-style — length is the `'length` system attribute. It is an
 elaboration-time fact for declared arrays and a runtime value for an
 `String` returned by `read<String>`. Other scalar values are not
-iterable.
+iterable. A hardware process does not lower a loop over an array's elements
+yet: it is `E-P017`, and an index loop over a constant range does the same
+work.
 
 `while cond { … }` repeats while its condition holds, tested before each pass
 and read through `Condition` as an `if` is. Its length is decided at run time,
