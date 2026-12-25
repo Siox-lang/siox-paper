@@ -830,6 +830,8 @@ a test.
 - `#[inline]`, `#[inline(always)]` and `#[inline(never)]` on a function choose
   how the simulation runs its calls (below). Anywhere but on a `fn` they are
   an error, as is any other mode.
+- `#[track_caller]` on a function reports its failures where it is called
+  (below). Anywhere but on a `fn` it is an error, as is an argument.
 - `#[derive(Eq, Ord)]` on a struct writes its comparison impls (below).
 - `#[vector]` on a newtype over an array makes it a vector family
   (§3.28): `#[vector] struct Flags([Bit]);`. It takes no value. On anything
@@ -927,6 +929,17 @@ impl Pipeline {
   names the flag.
 - An unknown lint name is the `unknown_lints` warning, which can itself be
   allowed. `#[allow]` without a lint list is `E-P034`.
+
+**`#[track_caller]` blames the call.** A failure in such a function is reported
+where the function was called, as in Rust: `error!`, `assert!`, `warn!` and the
+like, and the kernel's own (a division by zero, an index or a number out of
+range, a conversion that does not fit). A method's call is reported at its name,
+an operator's at the start of its expression. Where the caller is
+`#[track_caller]` itself, the place is that one's caller, and so on. The directive
+covers what is written in the function, not the functions it calls that lack it;
+an argument that fails is reported at the argument. It never changes what a
+function computes. `unwrap`, `expect`, the operators of `time` and the divisions
+of vectors and fixed-point numbers have it.
 
 **Vector families are declared with `#[vector]`.** A struct over an array is
 an ordinary struct: `struct Pair([unsigned<8>; 2]);` holds its array as `.0`
