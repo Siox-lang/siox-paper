@@ -530,8 +530,9 @@ sioxc app.siox --test -o app --extern fifo=deps/fifo.smeta -L dependency=deps
 - `--crate-name NAME` and `-C metadata=TEXT` name a library, so that two versions
   of one are told apart. The name is the root module's by default. If it is another
   one, the root module is called that too, whatever the file declares
-  (`CompileRequest::with_root_name`), and messages and waveforms show it. Two versions
-  of a library need different crate names to be in one program.
+  (`CompileRequest::with_root_name`). Two versions of a library need different crate
+  names to be in one program. Programs still use the names they give with `--extern`;
+  an error about a name that a library does not have can show the crate name.
 - `--emit object,metadata` writes the library beside the object, in one run: `lib.o`
   and `lib.smeta`.
 
