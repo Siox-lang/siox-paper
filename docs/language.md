@@ -2924,7 +2924,7 @@ binding like `*` and `/`. It takes the dividend's sign: `-7 % 2` is `-1`, as
 Rust's and Verilog's `%` and VHDL's `rem`, which is what synthesis builds.
 Kernel `integer` and `real` have it built in (C's `fmod` on reals),
 `unsigned` and `signed` implement it in `std::bits`, and `%=` desugars like
-`/=`. A zero divisor yields 0, as for `/`.
+`/=`. A zero divisor stops the test, as for `/` (3.26).
 
 **`abs`, `rem` and `mod` are functions**, as in mathematics. They live in
 `std::math` with `min`, `max` and the constants (`PI`, `E`), generic over the
@@ -2955,11 +2955,12 @@ that takes the other operand's width: `b and 0xFF`). Comparison operators
 boolean operators: `(a >= b) and (c < d)` is the idiomatic way to build a
 compound condition from numbers.
 
-Operator impls are **inlined at lowering time** into shared value graphs: the
-body may use local `let` aliases, `return e;`, and `if`/`else` or `match`
-branches ending in returns (no runtime loops or state in value operators).
-Repeated uses of a local reuse its value identity, rather than copying its
-expression. Enum- and struct-typed operands are supported (a struct result
+Operator impls whose body is one value are **inlined at lowering time** into
+shared value graphs: it may use local `let` aliases, `return e;`, and `if`/`else`
+or `match` branches ending in returns. Repeated uses of a local reuse its value
+identity, rather than copying its expression. Any other body (it checks, prints,
+loops or writes a local) is called like a function. Inside an operator's own body
+its symbol is the built-in operation: `self / rhs` in the `Div` of `unsigned`. Enum- and struct-typed operands are supported (a struct result
 lowers to one driver per field).
 
 **Mixed operands** use the `Input` type argument (the second parameter);
@@ -3046,8 +3047,12 @@ Semantics:
   has still left it. The compiler leaves the check out where the ranges of the
   operands show that the result fits, as for the counter of a loop over known
   bounds. `real` is IEEE-754, as VHDL's:
-  `1.0 / 0.0` is infinity and `0.0 / 0.0` is NaN. `unsigned`/`signed` keep
-  their total, modular arithmetic.
+  `1.0 / 0.0` is infinity and `0.0 / 0.0` is NaN; `float` is too.
+- **Vectors wrap, but do not divide by zero.** `+ - *` on `unsigned` and `signed`
+  are modular. `/` and `%` by zero on them, and `/` on `ufixed` and `sfixed`, stop
+  the test like Rust's panic: std's `Div` and `Rem` check the divisor and call
+  `error!`. A signal starts at 0, so a divider that always runs gives its divisor
+  a value or guards it: `q = if b == 0 { 0 } else { a / b };`.
 
 `std::numeric` provides the everyday names: `Byte`, `Short`, `Int`,
 `Long`, `Positive` (the unsigned 64-bit number is the kernel `natural`). (`Char` is *not* among them — characters

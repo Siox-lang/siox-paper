@@ -502,8 +502,8 @@ let r: real = real(gain);                           // 2.5
   The radicand needs `W + F + 2` bits of the 64-bit kernel word.
 - `x::integers` and `x::fractions`, type attributes, give the format: 4 and 4
   for `ufixed<8, 4>`; an `sfixed`'s integer bits include the sign.
-- `/` keeps the format, rounding toward minus infinity as `*` does; a quotient
-  by zero is zero, as for `unsigned`.
+- `/` keeps the format, rounding toward minus infinity as `*` does; a
+  division by zero stops the test, as for `unsigned`.
 - A format is part of the type: a `ufixed<8, 4>` does not assign to a
   `ufixed<8, 2>` (its bits would read at other weights) without one of the
   conversions below.
