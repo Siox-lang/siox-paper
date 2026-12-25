@@ -2261,8 +2261,9 @@ arithmetic traits.
 `c.into_iter()` and binds `x` to what the iterator's `next()` returns, until
 that is `None`; an iterator passed to `for` is used as it is. std's
 collections and `Range` implement `IntoIterator`; a user type can too.
-Arrays, `Vec` and range literals keep their built-in loop, which hardware
-unrolls.
+Arrays, `Vec` and range literals keep their built-in loop; hardware unrolls
+those of fixed length, arrays and ranges. A `Vec`, a `String` or an iterator in
+a hardware process is `E-P017`.
 
 ```siox
 pub trait Iterator {
@@ -3369,7 +3370,7 @@ Define exact syntax for:
 - If/else.
 - Match.
 - Loops over static ranges (inclusive and directional: `0..2` is `0,1,2`,
-  `2..0` is `2,1,0`).
+  `2..0` is `2,1,0`) and over arrays of fixed length.
 - Instance construction.
 - Array/range syntax.
 - Literals.
@@ -3991,8 +3992,8 @@ size is set in its body, by the sized `let` it returns
 In hardware, a function call becomes combinational logic, so its body is
 evaluated as values. It may contain `let`s, reassignment of its own locals,
 `if`/`match` and `return`, and `for` loops whose bounds are constant once
-the arguments' shapes are known (`for k in 0..v::length - 1`), as a VHDL
-function's variables and loops are. A loop unrolls; an `if` without a
+the arguments' shapes are known (`for k in 0..v::length - 1`) or that go over
+an array, as a VHDL function's variables and loops are. A loop unrolls; an `if` without a
 `return` becomes a select per variable it assigns. A write to one element of
 a local at a constant index (`r[v::low + k] = v[v::high - k];`), or to a
 constant slice of an array local (`r[3..0] = v;`), replaces those elements.
@@ -4111,9 +4112,10 @@ parameter (a body-level `let` of the same name shadows it). Any array iterates
 directly, Python-style — length is the `'length` system attribute. It is an
 elaboration-time fact for declared arrays and a runtime value for an
 `String` returned by `read<String>`. Other scalar values are not
-iterable. A hardware process does not lower a loop over an array's elements
-yet: it is `E-P017`, and an index loop over a constant range does the same
-work.
+iterable. The same loop works in a hardware process, over any array of fixed
+length, and as a generate over a constant array (`for w in WIDTHS { … }`), which
+builds one copy per element, named by index. The loop goes over the elements as
+they are when it starts, from the left bound to the right one.
 
 `while cond { … }` repeats while its condition holds, tested before each pass
 and read through `Condition` as an `if` is. Its length is decided at run time,
