@@ -3024,8 +3024,13 @@ Semantics:
   an `integer` division or remainder by zero, and a `real` beyond `integer`
   converted to one, are run-time errors reported at the operation (an
   unselected `if`-expression arm never fails). `natural` arithmetic leaving
-  0..2^64 - 1 is one too. Overflow of `+ - *` beyond the 64-bit kernel
-  `integer` is not checked yet. `real` is IEEE-754, as VHDL's:
+  0..2^64 - 1 is one too, and so is an `integer` result outside 64 bits: of
+  `+ - *`, of a negation, and of the least `integer` divided by -1. `time` is
+  counted in an `integer` and overflows as one. In a constant it is a compile
+  error (`E-P021`). A result that comes back in range later (`high + 1 - 1`)
+  has still left it. The compiler leaves the check out where the ranges of the
+  operands show that the result fits, as for the counter of a loop over known
+  bounds. `real` is IEEE-754, as VHDL's:
   `1.0 / 0.0` is infinity and `0.0 / 0.0` is NaN. `unsigned`/`signed` keep
   their total, modular arithmetic.
 
