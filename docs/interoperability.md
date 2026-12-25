@@ -544,6 +544,15 @@ library: each build that uses the entity reads it, beside the library's source. 
 proposal](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/compiled-libraries.md)
 for the design and the next steps.
 
+`core` and `std` need no option. The first build that needs them stores them, as
+checked, in the user's cache directory, and later builds read them:
+`$XDG_CACHE_HOME/siox` or `~/.cache/siox`, on Windows `%LOCALAPPDATA%\siox`.
+`SIOX_CACHE_DIR` sets another directory, and an empty value turns this off. A stored
+file belongs to one build of `sioxc` and one text of `std`; another one is made when
+either changes, and the ones used longest ago are removed. Deleting the directory is
+always safe. A program that embeds the compiler stores nothing unless it calls
+`Compiler::with_std_cache`.
+
 This follows the separation documented in [rustc's dependency flags](https://doc.rust-lang.org/rustc/command-line-arguments.html#--extern-specify-where-an-external-library-is-located),
 not its compiled-crate format. Within the compiler, early import/operator
 discovery precedes full AST name resolution, comparable to rustc's
