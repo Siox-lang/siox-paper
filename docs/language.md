@@ -3830,6 +3830,12 @@ x      = current value after the committed change
 x::event = true in the delta cycle where x changed
 ```
 
+The value a signal is declared with is the value it starts with, and no event,
+as a VHDL initial value: `let clk: Bit = '1';` in a test gives the hardware no
+rising edge at time zero. What hardware computes from those values at time zero
+is a first assignment, and an event one delta cycle later if it changes the
+signal.
+
 For structs:
 
 ```text
