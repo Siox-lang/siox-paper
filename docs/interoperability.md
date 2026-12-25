@@ -504,21 +504,45 @@ on a dependent does not fail on a dependency's warning.
 
 Wafer, the separate Cargo-like tool, owns packages called **dies**, manifest
 discovery, version selection, fetching and execution. `sioxc` receives explicit
-inputs and remains configuration-file independent. Unlike rustc's `--extern`,
-which locates compiled crate metadata/libraries, this initial interface supplies
-source modules. `--module` itself supplies no compiled metadata or linking.
+inputs and remains configuration-file independent. `--module` supplies a library
+as source; Wafer uses it for every dependency today.
 
-Compiled subparts must mirror rustc's metadata/native-library architecture,
-not a parsed-AST/source archive. The `.sioxlib` / `--emit library` / `--library`
-prototype was removed before publication; these are not supported commands.
-The target uses explicit `--extern NAME=PATH`, importable checked metadata,
-stable crate/declaration/type identities, typed generic bodies and native
-codegen units. Metadata-only output is not linkable object code. Package aliases
-and version isolation depend on the stable identity contract, while hardware
-units additionally need per-instance storage, scheduler and debug relocation.
-See [the compiled libraries proposal](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/compiled-libraries.md)
-for the design and its steps. They are not implemented yet;
-current dependencies must still be supplied as source modules.
+### Compiled libraries
+
+A library can be compiled once and used by many builds, as rustc does with
+`.rmeta` files:
+
+```bash
+sioxc base.siox --emit metadata -o deps/base.smeta
+sioxc fifo.siox --emit metadata -o deps/fifo.smeta --extern base=deps/base.smeta
+sioxc app.siox --test -o app --extern fifo=deps/fifo.smeta -L dependency=deps
+```
+
+- `--emit metadata` with an output path writes the checked library: its
+  declarations, bodies, macros and source text (for messages). It holds no machine
+  code and hides nothing.
+- `--extern NAME=PATH` (`CompileRequest::with_libraries`) builds with one. The
+  library's source is not read. `NAME` is the name of its root module, or one
+  segment that the program calls it by, as with a renamed dependency above.
+- `-L dependency=DIR` says where the libraries of a library are. They are found by
+  identity and content, not by file name, and only the library that was compiled
+  with one may use it: a program that uses it as well gives its own `--extern`.
+- `--crate-name NAME` and `-C metadata=TEXT` name a library, so that two versions
+  of one are told apart. The name is the root module's by default.
+
+The result is that of a build from source: output, waveforms and messages. A
+library's lints and tests are its own compilation's, as with `--module`. A file is
+refused, with the reason, if it is damaged, was written by another build of `sioxc`
+or for another target, or if a library it was compiled with has changed since.
+`--dep-info` lists the library files that were read, not their sources.
+
+A library compiled with the source of another (`--module`) holds that one too. A build
+has one copy of a module: giving it as source as well, or using two libraries that
+both hold it, is refused; compile the shared one as a library that both use. The file
+that hardware is initialized with (`let rom: T = read<T>("rom.bin");`) is not in the
+library: each build that uses the entity reads it, beside the library's source. See [the compiled libraries
+proposal](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/compiled-libraries.md)
+for the design and the next steps.
 
 This follows the separation documented in [rustc's dependency flags](https://doc.rust-lang.org/rustc/command-line-arguments.html#--extern-specify-where-an-external-library-is-located),
 not its compiled-crate format. Within the compiler, early import/operator
@@ -570,9 +594,8 @@ needs no top entity. Wafer passes it for library build units.
 
 `--emit metadata` is a check (`wafer check`, like `cargo check`): it analyses
 and elaborates without generating code. Given `--out`, a successful check
-writes a small `.smeta` record there, as rustc writes `.rmeta`, for a build tool
-to key freshness on (compiled libraries will put their interface in it); a
-plain check writes nothing and a failed one writes no record.
+writes the [compiled library](#compiled-libraries) there (`.smeta`), as rustc
+writes `.rmeta`; a plain check writes nothing and a failed one writes no file.
 `--print file-names --emit metadata` reports its name.
 
 With `--error-format json` stderr holds only diagnostics, one JSON object per
@@ -593,7 +616,7 @@ sioxc -vV                                # version; host triple and LLVM version
 sioxc --print target-triple,cfg          # native target; one cfg fact per line
 sioxc --print linker,linker-env          # link driver path; names of env vars it reads
 sioxc design.siox --test --print file-names   # default artifact filename (file need not exist)
-sioxc lib.siox --emit metadata --print file-names   # the check record's name (`lib.smeta`)
+sioxc lib.siox --emit metadata --print file-names   # the compiled library's name (`lib.smeta`)
 sioxc design.siox --test -o t --dep-info t.d  # build and write a Make dependency rule
 ```
 
@@ -601,7 +624,7 @@ sioxc design.siox --test -o t --dep-info t.d  # build and write a Make dependenc
 failing query prints nothing partial. `linker-env` lists variable *names*
 only, never their values. `--dep-info` writes one Make rule, atomically and
 only after a successful compile, listing every source file the compilation
-loaded (entry, imported modules and std) plus, for `--test`, every file the
+loaded (entry, imported modules and std) and every compiled library, plus, for `--test`, every file the
 native linker actually read, including `--link` objects. Paths are absolute;
 characters Make cannot represent are rejected rather than altered.
 
