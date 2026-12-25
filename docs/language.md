@@ -894,9 +894,14 @@ the names, as rustc's lint registry does:
 | `suspicious_logic_compare` | W-P008 | | `incomplete_struct_literal` | W-P016 |
 | `unknown_lints` | W-P017 | | `overlapping_range_endpoints` | W-P018 |
 | `non_constant_loop_bound` | W-P019 | | `renamed_default` (retired) | W-P020 |
-| `unwired_instance` | W-P021 | | | |
+| `unwired_instance` | W-P021 | | `unused_variable` | W-P023 |
 
 `warnings` names all of them at once.
+
+`unused_variable` reports a `let` of a function or process, a parameter, a name
+a pattern binds or a loop variable that nothing reads. A name that starts with
+`_` is meant to be unused and is never reported; `for _ in 0..3` names no
+variable at all.
 
 ```siox
 module design;
@@ -939,7 +944,8 @@ an operator's at the start of its expression. Where the caller is
 covers what is written in the function, not the functions it calls that lack it;
 an argument that fails is reported at the argument. It never changes what a
 function computes. `unwrap`, `expect`, the operators of `time` and the divisions
-of vectors and fixed-point numbers have it.
+of vectors and fixed-point numbers have it. What is known to fail when the design
+is built is reported at the call too.
 
 **Vector families are declared with `#[vector]`.** A struct over an array is
 an ordinary struct: `struct Pair([unsigned<8>; 2]);` holds its array as `.0`
@@ -3055,8 +3061,11 @@ Semantics:
   unselected `if`-expression arm never fails). `natural` arithmetic leaving
   0..2^64 - 1 is one too, and so is an `integer` result outside 64 bits: of
   `+ - *`, of a negation, and of the least `integer` divided by -1. `time` is
-  counted in an `integer` and overflows as one. In a constant it is a compile
-  error (`E-P021`). A result that comes back in range later (`high + 1 - 1`)
+  counted in an `integer` and overflows as one: a `time` literal longer than
+  9223372036854775807fs, about 9223 s, is a compile error, and only a literal that
+  is the whole delay of `await` or `after` may be longer, up to
+  18446744073709551615fs. In a constant an arithmetic failure is a compile
+  error (`E-P021`), a division by zero of vectors and fixed-point numbers too. A result that comes back in range later (`high + 1 - 1`)
   has still left it. The compiler leaves the check out where the ranges of the
   operands show that the result fits, as for the counter of a loop over known
   bounds. `real` is IEEE-754, as VHDL's:
@@ -3169,6 +3178,13 @@ So siox has one rule instead: derivation shares representation and identity,
 never members, and never behaviour — **a base's trait impls do not descend to
 a derived type, and a derived type's impls do not leak to its base**. That is
 how `Logic(ULogic)` gains `Resolve` while `ULogic` stays unresolved.
+
+A newtype's value has its base's representation, and moving between the two is a
+conversion like any other. `S(x)` of `struct S(signed<8>);` converts `x` as
+`signed<8>(x)` does, sign and binary point kept, and a value its base cannot
+hold stops as it would there. A written conversion of a newtype's value
+(`integer(s)`, `real(q)`) goes through its base, unless a `From` is written for
+the newtype itself.
 
 An enum's base must itself be an enum. **An enum does not declare a storage
 width.** Its width is derived, wide enough to hold every value it can take —
@@ -4031,6 +4047,15 @@ the test still passes. It is the recoverable tier of error handling.
 A function may return an unsized vector (`-> [Logic]`, `-> unsigned`): the
 size is set in its body, by the sized `let` it returns
 (`let r: [Logic; 5..0] = ..; return r;`) or by the argument it returns.
+
+A call evaluates each of its arguments once, in source order, before its body,
+whether the body reads them or not, and every statement of a function runs where
+it is reached, once and in order: `pick(z, 7 / z)` stops when `z` is 0, and so
+does `let d: integer = 7 / z;` in a function that returns before it reads `d`.
+An operator evaluates both operands. Only `and`, `or`, `nand` and `nor` of `Bool`
+and `Bit` skip the right one where the left decides, as in VHDL, so
+`valid and mem[i]` guards an index; `Logic` and vectors evaluate both. An arm of
+an `if` or `match` that is not chosen does not run.
 
 In hardware, a function call becomes combinational logic, so its body is
 evaluated as values. It may contain `let`s, reassignment of its own locals,

@@ -109,8 +109,10 @@ earliest pending event and advances to it:
   timed out. A future external-simulator adapter may own time through the
   same scheduler ABI.
 
-Native time is an unsigned 64-bit femtosecond count. A literal whose unit
-conversion cannot fit that timeline is a build error. Runtime additions
+Native time is an unsigned 64-bit femtosecond count. A `time` holds the first
+half of it, up to 9223372036854775807fs. A literal written directly as the delay of
+`await` or `after` may use all of it (`await 10000s;`); any other longer literal is
+a build error, and `now()` stops the test once the time is past what a `time` holds. Runtime additions
 saturate at `18446744073709551615fs` instead of wrapping to time zero; the
 event-wheel sentinel and multi-test waveform timestamps use the same rule.
 
