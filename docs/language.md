@@ -393,8 +393,9 @@ Inherent impl ownership follows Rust's coherence shape: writing an `impl
 Counter` in a foreign module is rejected. Member privacy is deliberately
 narrower than Rust's module-level field privacy: only implementations of
 `Counter` receive access to its private representation. A trait impl receives
-that access only when declared in the type's own module; targeting a foreign
-type never grants representation access. Extensions from elsewhere must use
+that access only when declared in the type's own module, as one written by
+`#[derive]` always is; targeting a foreign type never grants representation
+access. Extensions from elsewhere must use
 traits and the type's public API. A type alias and a compiler kernel type are
 not new nominal owners, so neither may receive an inherent impl. Public
 function and method signatures, public struct fields, public entity ports, and
@@ -2765,7 +2766,10 @@ precedence. As in VHDL, where `function "and"` is called `"and"(a, b)`, an
 operator is also called by its string name: `"flip"(a)` is the prefix form
 and `"fold"(a, b)` the infix one. An operator word is reserved wherever it
 is visible, as VHDL reserves `and`: a free function, variable or parameter
-of that name is an error.
+of that name is an error. Each file sees the operators of its own module and
+of the modules it reaches by `use`, never those of a module that imports it,
+so a library means the same in every program. A macro body keeps the operators
+of the module that declares it.
 
 A user operator spelled with several punctuation characters (`++`, `**`) is
 read whole, ahead of the standard operator its first character spells, so
@@ -4329,6 +4333,11 @@ The language kernel provides exactly four base types:
   long`), with the same errors (`n - 1` at 0, `/ 0`). It mixes with `integer`
   only through `natural(i)` / `integer(n)`, which check the range; a literal
   takes its type (`n + 1`).
+
+  **An integer literal must fit its type.** A decimal outside the range is
+  `E-P003`, never a wrap. A radix literal (`0x…`, `0b…`) of up to 64 bits is a
+  bit pattern read by its type: `0xFFFF_FFFF_FFFF_FFFF` is -1 as an `integer`
+  and 2^64 - 1 as a `natural`; a longer one fits neither.
 - **`real`** — unconstrained float (f64 in simulation).
 - **`Char`** — a character *symbol*, deliberately **non-numeric**.
   Characters and strings have no numbers: a numbering exists only relative
