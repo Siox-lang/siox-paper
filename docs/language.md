@@ -3228,7 +3228,10 @@ let n: unsigned<8> = unsigned<8>();  // == 0
   carries a non-zero `= n` still defaults to a valid member, not a bare `0`;
 - a `Logic`/`Bit` **vector** (`unsigned`/`signed`) → every bit is `Logic`'s first
   value `'0'` → the value `0`;
-- a **struct** → each field defaulted by its own type;
+- a **ranged number** (`integer<2..5>`) → zero, or the value nearest to it where
+  the range leaves zero out (2);
+- a **struct** → each field defaulted by its own type, and so is a field a struct
+  literal leaves out (warned about, W-P016);
 - an **array** → each element defaulted.
 
 This is one rule, not two: "`0` for numerics" *falls out* of "first value for
