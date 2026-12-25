@@ -1573,6 +1573,11 @@ if clk.rising() {
 
 `en` is sampled when the clock event occurs.
 
+What a process reads only inside event-controlled blocks does not wake it: the
+process above runs when `clk` changes, and not when `en`, `d` or `q` do, as
+VHDL's `process (clk)`. What it reads outside them does, so the reset of
+`if rst == '1' { q = 0; } else if clk.rising() { q = d; }` acts at once.
+
 #### Scoped blocks
 
 A `{ … }` block at implementation scope groups signals, instances, processes,
