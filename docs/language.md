@@ -820,6 +820,11 @@ module's own `attr test` is metadata (`attr test for X = …;`) and never makes
 a test.
 
 - `#[test]` compiles an entity into the `sioxc --test` executable.
+- `#[should_fail]` on a `#[test]` entity has the test pass exactly when it
+  fails. A test that could not be run at all does not count as failing.
+- `#[ignore]` on a `#[test]` entity leaves it out of a run, counted, until
+  `--ignored` or `--include-ignored` asks for it. Both need `#[test]`
+  (E-P006).
 - `#[allow(lint, …)]`, `#[warn(…)]`, `#[deny(…)]` and `#[forbid(…)]` set lint
   levels, as in rustc (below).
 - `#[inline]`, `#[inline(always)]` and `#[inline(never)]` on a function choose
@@ -836,7 +841,8 @@ writes `lt`/`le` comparing the fields lexicographically in declared order;
 `ne`, `gt` and `ge` keep the traits' defaults. A generic struct derives for
 every instance (`impl<A, B> Eq<Pair<A, B>> for Pair<A, B>`), and a newtype
 compares its value as its base. The impls belong to the struct's module, so
-coherence is never in question, and an error in one (a field whose type has no
+coherence is never in question; the trait is always `core`'s, also beside a
+trait `Eq` of the module's own. An error in one (a field whose type has no
 `==`) is shown in the written code, noted with the derive it came from. Any
 other trait, and a generic newtype for now, is `E-P040`. `Resolve` does not
 derive: a struct with fields has no `Resolve` impl, because a driven struct
@@ -1262,6 +1268,10 @@ find nothing), an expected failure with a reason a `Result<T, E>`, and a bug
 stops the test (`unwrap`, `assert!`). Catching one is a `match` where it is
 handled.
 
+Bare `Some`, `None`, `Ok` and `Err` always mean `core`'s variants, also in a
+module with an `Option` or `Result` of its own; those are written
+`Option::None`.
+
 **`?` passes a `None` or `Err` up.** In a function returning an `Option` or a
 `Result`, `e?` is the value inside `e`, or returns `None` / `Err(error)` from
 the function at once. The error converts to the function's through an `Into`,
@@ -1457,6 +1467,8 @@ if clk.rising() {
 ```
 
 The compiler recognizes that `clk.rising()` depends on `clk::event`, so the block is event-controlled.
+What counts is that the method reads `::event`, not its name: a `rising` of a
+type of one's own that does not read it is an ordinary condition.
 
 ---
 
@@ -2227,12 +2239,27 @@ An **associated type** is a type each impl names once, as Rust's. The
 trait declares it (`type Item;`) and uses it as `Self::Item`; an impl names
 it (`type Item = integer;`), and must name each one its trait declares. A
 type implements such a trait once, so the type a use means is never in
-doubt. (`I::Item` on a generic parameter is not supported yet.)
+doubt. `S::Item` on a bounded parameter (`fn first<S: Source>(s: S) ->
+Option<S::Item>`) is the type the argument's impl names. An associated type may
+be a type argument, as here and in `Option<Self::Item>`. An impl's methods are
+checked against the types it names: with `type Item = integer;`, a `->
+Self::Item` of the trait is `-> integer`.
+
+`T::f(x)` in a generic body calls the static function of the type bound to `T`, and
+`T::default()` is that type's default value. A type may implement one trait for
+several sources (`TryFrom<integer>` and `TryFrom<natural>`); the argument's type
+selects the impl. A character or text literal passed to a parameter written `T`
+takes the type bound to `T`: `bits.contains('1')` compares a `Bit`.
+
+A **bound** holds through a generic impl when that impl's own bounds hold:
+`impl<T: Eq<T>> Eq<Vec<T>> for Vec<T>` makes a `Vec<Raw>` comparable only if
+`Raw` is. A `Vec<Vec<Raw>>` can be made and used all the same. An enum and
+`String` satisfy `Eq`; a tuple, a plain array and `Char` do not satisfy the
+arithmetic traits.
 
 **Iteration** goes through two core traits, as Rust's. `for x in c` takes
-`c.into_iter()` and, while the iterator is not `done()`, binds
-`x = it.next()`; an iterator passed to `for` is used as it is. Without
-`Option`, the end is `done()` rather than a `None` from `next()`. std's
+`c.into_iter()` and binds `x` to what the iterator's `next()` returns, until
+that is `None`; an iterator passed to `for` is used as it is. std's
 collections and `Range` implement `IntoIterator`; a user type can too.
 Arrays, `Vec` and range literals keep their built-in loop, which hardware
 unrolls.
@@ -2240,8 +2267,7 @@ unrolls.
 ```siox
 pub trait Iterator {
     type Item;
-    fn done() -> Bool;
-    fn next() -> Self::Item;
+    fn next() -> Option<Self::Item>;
 }
 pub trait IntoIterator {
     type Item;
@@ -2254,6 +2280,23 @@ for e in map { e.0; e.1; }     // BTreeMap: (key, value) in key order
 let r: Range = 3..1;
 for k in r { .. }              // 3, 2, 1
 ```
+
+An iterator of one's own:
+
+```siox
+pub struct Countdown { pub left: integer }
+impl Iterator for Countdown {
+    type Item = integer;
+    fn next() -> Option<integer> {
+        if self.left == 0 { return None; }
+        self.left = self.left - 1;
+        return Some(self.left + 1);
+    }
+}
+```
+
+Until 2026-12-24 the trait had `done()` too, and `next()` returned the item. An
+impl of that form is an error that says what to write.
 
 Indexing has two standard compile-time contracts. Built-in packed vectors and
 arrays use intrinsic lowering; other types fall back to these traits:
@@ -2667,9 +2710,8 @@ impl Suffix<"ns", integer> for time {
 ```
 
 Two loaded types defining the same suffix is an ambiguity error at the use
-site. An unknown suffix is an error; a fixed fs/Hz scale table (typing the
-literal as `integer`) backs bare files that load no `Suffix` impls, e.g.
-`await 10ns` without imports.
+site. An unknown suffix is an error. The time and frequency suffixes are declared
+by `std::sim` like any other, so a compilation without std has none.
 
 A one-letter prefix glued to a string is a bit-string literal (VHDL-style),
 a sized `unsigned` constant. Prefixes are *radix conversions* — the compiler names
@@ -2946,7 +2988,12 @@ Semantics:
 - **Storage width** derives from the range: the smallest width whose
   domain covers it (two's complement when the range dips below zero).
   `integer<0..255>` is 8 bits; `integer<0..1114111>` is 21.
-- **Constant range check**: `let b: Byte = 300;` is a compile-time error.
+- **Constant range check**: `let b: Byte = 300;` is a compile-time error, and so
+  is a named constant that does not fit (`const BIG: integer = 300; let b: Byte =
+  BIG;`).
+- **One evaluation of constants**: an array length, a range's bound, a generic
+  argument, a `const`, a generate condition and a pattern accept the same
+  expressions and give the same values.
 - Assignments between differently constrained `integer` values are ordinary
   numeric assignments, not implicit packed-vector resizes. The destination
   constraint governs validity and storage; widening sign-extends the value.
@@ -2969,9 +3016,8 @@ Semantics:
   and its result, also where the range comes in as a type argument
   (`Pair<Byte>`). A whole value is checked when it is assigned or passed to a
   type with narrower ranges: a `Vec<integer>` given to a `Vec<Byte>` stops the
-  process if one element does not fit. Not checked yet is a whole runtime array
-  whose elements are enums with a payload, or structs that hold a runtime
-  array.
+  process if one element does not fit, whatever the elements are: numbers,
+  enums with a payload, or structs, tuples and arrays that hold arrays.
 - `real<left..right>` documents and (later) checks the constraint; storage
   stays f64.
 - **Arithmetic failures** follow VHDL. `integer` is a mathematical value, so
@@ -3182,7 +3228,10 @@ let n: unsigned<8> = unsigned<8>();  // == 0
   carries a non-zero `= n` still defaults to a valid member, not a bare `0`;
 - a `Logic`/`Bit` **vector** (`unsigned`/`signed`) → every bit is `Logic`'s first
   value `'0'` → the value `0`;
-- a **struct** → each field defaulted by its own type;
+- a **ranged number** (`integer<2..5>`) → zero, or the value nearest to it where
+  the range leaves zero out (2);
+- a **struct** → each field defaulted by its own type, and so is a field a struct
+  literal leaves out (warned about, W-P016);
 - an **array** → each element defaulted.
 
 This is one rule, not two: "`0` for numerics" *falls out* of "first value for
@@ -3273,7 +3322,11 @@ impl Cpu {
   `core::prelude`; a user macro of the same name shadows one. Each expands to
   a compiler primitive, `builtin # assert(…)`, which only `core`'s macros may
   write. `error!("message")` fails the simulation unconditionally, like
-  Rust's `panic!`.
+  Rust's `panic!`. Written over these are `assert_eq!`, `assert_ne!`,
+  `matches!`, `unreachable!`, `todo!` and `eprint!`; `format!` and `write!`
+  make text ([std.md](std.md), `core::macros`).
+  A function of your own called `print`, `assert`, `stop` or `read` is an
+  ordinary function; `print(x)` calls it and `print!(..)` is the macro.
 - **Expansion** happens after parsing and before name resolution, so
   generated code is checked exactly like handwritten code. A macro may invoke
   macros, at most 128 deep (rustc's default `recursion_limit`); an expansion

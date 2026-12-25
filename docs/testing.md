@@ -96,6 +96,8 @@ reassignment and comparison.
 ## Reporting
 
 - `assert!(cond, "msg")` — fail the test if `cond` is false.
+- `assert_eq!(a, b)` / `assert_ne!(a, b)` — the same for `a == b` and `a != b`,
+  and the failure prints both values: `left: 3, right: 4`.
 - `warn!(…)` / `print!(…)` — diagnostics and logging; enum and logic values
   render symbolically (`Idle`, `'Z'`), `Char` and string values render as
   Unicode, and arbitrary-width numeric values retain every decimal digit.
@@ -120,6 +122,12 @@ test result: ok. 1 passed; 0 failed
 
 - **Filter by qualified name:** `./counter-tests counter::CounterTest` runs the
   matching subset. Partial names also work as filters.
+- **Arguments:** `./counter-tests --arg seed=5` gives a test the text that
+  `std::env::arg("seed")` reads; repeatable, and `--arg fast` gives an empty one.
+- **Expected failures and ignored tests:** a test marked `#[should_fail]` passes
+  when it fails (`test m::Fails - should fail ... ok`). One marked `#[ignore]` is
+  listed as `ignored` and counted; `--ignored` runs only those, and
+  `--include-ignored` runs them too. `--help` lists every option.
 - **Debugging:** `sioxc --test -g` emits direct LLVM DWARF with optimization
   disabled. Use GDB source-line breakpoints, `next`, and source variable names;
   see the debugger checks and inspection conventions below. Ordinary runtime
