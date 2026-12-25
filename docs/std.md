@@ -141,8 +141,8 @@ vector uses `From<signed> for signed`, and widening an unsigned vector uses
 `From<unsigned> for signed`. These std bodies retain bits past one kernel
 word instead of round-tripping through `integer`. Signed resizing copies the
 sign element, including individual `X`, `Z` and weak logic values; narrowing
-keeps the low bits. `integer(s)` reads the raw kernel word, while `sext(s)`
-requests its signed interpretation. The conversion's declared width and range
+keeps the low bits. `integer(s)` is the number `s` holds, as is `sext(s)`; a number
+past 64 bits stops the test. The conversion's declared width and range
 also apply when its argument is a field of a returned struct.
 
 **Bit methods**, after Rust's integer methods. They work in hardware and in

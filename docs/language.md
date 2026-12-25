@@ -1892,11 +1892,25 @@ This is especially important for `Logic` to `Bit` because unknown/high-impedance
 y = unsigned<16>(a);  // widen: zero-extends
 z = signed<16>(s);    // widen: sign-extends (std's From<signed> for signed)
 n = unsigned<4>(a);   // narrow: truncates
-k = integer(s);       // the raw (unsigned) bits as a kernel word
+k = integer(s);       // the number: -5 of a signed<8> holding -5
 r = resize(a, W + 1); // same rule, width as a const-evaluable value
 ```
 
-A conversion is a **raw resize**, zero-extend or truncate, unless the
+**A stored number must fit.** Without a written conversion, an `integer` or
+`natural` stored in an `unsigned<N>` or `signed<N>` must be a number the vector
+has: `let u: unsigned<8> = n;` stops the test when `n` is 300 or -1, wherever the
+value goes (a variable, a field, an element, an argument, a result). A literal
+that does not fit is a compile error: `let s: signed<8> = 200;`,
+`let u: unsigned<8> = -1;`. A hexadecimal, octal or binary literal is a bit
+pattern: `let s: signed<8> = 0xFF;` is -1. A written conversion keeps the low
+bits: `unsigned<8>(n)`. Arithmetic of a vector and an `integer` still wraps in
+the vector: `u + n`, also for a negative `n`.
+
+`integer(v)` and `natural(v)` give the number a vector holds, by its sign for a
+`signed`. They stop the test when the result does not have it: a negative
+`signed` as a `natural`, or an `unsigned<64>` past 2^63 - 1 as an `integer`.
+
+Between vectors a conversion is a **raw resize**, zero-extend or truncate, unless the
 target family declares `impl From<S> for T` for the source's type (below).
 Between `integer` and `real` it converts the *number*: `integer(r)`
 truncates toward zero and `real(n)` is exactly n. A vector from a `real`
@@ -1911,7 +1925,7 @@ bit, as VHDL's `resize` (narrowing keeps the low bits):
 
 ```siox
 z = signed<16>(s);   // -56 stays -56
-k = sext(s);         // the signed *value* as a kernel integer
+k = integer(s);      // the number; sext(s) is the same
 ```
 
 `resize(x, n)` takes its width as a value argument because the language is
