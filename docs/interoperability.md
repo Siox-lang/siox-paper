@@ -505,7 +505,7 @@ on a dependent does not fail on a dependency's warning.
 Wafer, the separate Cargo-like tool, owns packages called **dies**, manifest
 discovery, version selection, fetching and execution. `sioxc` receives explicit
 inputs and remains configuration-file independent. `--module` supplies a library
-as source; Wafer uses it for every dependency today.
+as source. Wafer compiles each dependency once instead, as below.
 
 ### Compiled libraries
 
@@ -528,7 +528,14 @@ sioxc app.siox --test -o app --extern fifo=deps/fifo.smeta -L dependency=deps
   identity and content, not by file name, and only the library that was compiled
   with one may use it: a program that uses it as well gives its own `--extern`.
 - `--crate-name NAME` and `-C metadata=TEXT` name a library, so that two versions
-  of one are told apart. The name is the root module's by default.
+  of one are told apart. The name is the root module's by default. If it is another
+  one, the root module is called that too, whatever the file declares
+  (`CompileRequest::with_root_name`), and messages and waveforms show it. Two versions
+  of a library need different crate names to be in one program.
+- `--emit object,metadata` writes the library beside the object, in one run: `lib.o`
+  and `lib.smeta`.
+
+A program with a module of its own that has the name of a library uses its own module.
 
 The result is that of a build from source: output, waveforms and messages. A
 library's lints and tests are its own compilation's, as with `--module`. A file is
