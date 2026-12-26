@@ -275,6 +275,9 @@ the value: a bare `let x = e` is an error (`E-P012`). This is the single
 declaration form for signals, locals, and instances alike; an instance's
 connections are a name-less block that takes its type from the annotation:
 
+A `let` is in scope after it: in `let x: T = x + 1;` the initializer reads an
+outer `x`.
+
 ```siox
 let count: unsigned<8>;                    // signal
 let value: unsigned<8> = 0;                // signal with reset value
@@ -1268,7 +1271,11 @@ match c {
 A variant pattern binds its fields' names for that arm (`Command::Read(addr)`,
 `Command::Write { addr, .. }`); `_` skips one, and a field takes any pattern
 (`Some(0..15)`, `Command::Write { addr: 0x10, data }`), arms tried in order. Every variant must be covered, or `_`
-present. A sum type is a tag (the variant) and its variants' fields. Only
+present. A name in a pattern is the variant or constant of that name in scope,
+whatever its case, as in Rust: after `use self::State::Idle`, `Some(Idle)`
+matches that variant, and `Some(LIMIT)` the constant's value. The nearest
+declaration decides, so a parameter or a local hides a constant; a name that is
+neither binds. A constant pattern needs a type with an order, or an enum. A sum type is a tag (the variant) and its variants' fields. Only
 the tagged variant is ever read, so in memory the variants share one region
 after the tag, as wide as the widest (`Command` above is its tag plus 48
 bits, not 64). In hardware each field is still its own signal; sharing them
