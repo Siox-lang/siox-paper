@@ -97,9 +97,11 @@ earliest pending event and advances to it:
   Each yields to the scheduler until its trigger fires, and may appear inside
   `for`/`if`. (`wait`/`tick` were removed — both now error and point at
   `await`.) The fixed runtime executes all three forms directly: Process IR
-  separates timed suspension from a normalized trigger CFG. A level
-  condition is checked immediately, while an edge always suspends before its
-  first check. False triggers wake and re-evaluate after committed state changes;
+  separates timed suspension from a normalized trigger CFG. A condition,
+  like an edge, suspends before its first check, as VHDL's `wait until`: one
+  that holds already is waited for until something it reads changes and it
+  holds then (`await n == 5;` with `n` already 5 waits for a change of `n`;
+  with `for <time>` it ends at the timeout). False triggers wake and re-evaluate after committed state changes;
   on a true trigger the following statement runs in the same delta cycle, as
   after VHDL's `wait until`: the process reads what the processes woken with
   it read, so a register clocked by the edge it waited for still holds its
@@ -111,6 +113,45 @@ earliest pending event and advances to it:
   time step as a waking change (only a zero timeout can) ends the wait as
   timed out. A future external-simulator adapter may own time through the
   same scheduler ABI.
+
+## A test is a VHDL testbench
+
+The processes of a `#[test]` entity run as the processes of a VHDL testbench
+do, and the scheduler treats them as it treats the hardware's. Each rule
+below is checked against NVC (`tests/mirror/tests_as_vhdl.vhd` in the
+compiler holds the same testbenches in VHDL).
+
+- **They start with the hardware.** Every process, of the design and of the
+  test, runs in the first delta cycle of time zero. At the first statement of
+  a test an output of the design still holds what it starts with; what the
+  design computes from the declared values arrives a delta cycle later. A
+  test waits before it reads the design: `await 1ns;`, as `wait for 1 ns;`.
+- **A variable the design or a second process sees is a signal.** A `let` of
+  the test that is connected to an instance, that another process (or a
+  concurrent statement such as `clk = not clk after 5ns;`) reads or writes,
+  or whose `::event` or `::old` is read, is a signal. What a process writes
+  to it takes effect a delta cycle later, once the process waits: until then
+  the design does not see it, the other processes running at that time read
+  the old value, and so does the writer (`x = 5;` then `x` still reads the
+  old value, as after `x <= 5;`). Two writes without a wait between them are
+  one, the last: `p = '1'; p = '0';` is no pulse, `p = '1'; await 1ns; p =
+  '0';` is one. The order in which the processes of a delta cycle run
+  therefore changes nothing.
+- **What only one process uses is its variable.** A `let` of the test that
+  one process alone reads and writes, a process-local `let` and a `static
+  let` are variables: a write is read at once, as a VHDL variable's.
+- **The value a declaration gives is the value it starts with**, seen at
+  once and no event, wherever the declaration stands.
+- **A wait for a time** that ends where a clock edge or another update is due
+  runs in the first delta cycle of that time, beside the processes that
+  update wakes: it sees the clock changed, and a register clocked by that
+  edge still holding its value from before it. A test reads a registered
+  value away from the edge.
+- **A wait for an edge or a condition** goes on in the delta cycle that met
+  it (see `await` above).
+- **The result of an entity method** called from a test is read once the
+  design has settled at that time: the call waits for it. This has no
+  statement in VHDL; it is the wait a testbench would write there.
 
 Native time is an unsigned 64-bit femtosecond count. A `time` holds the first
 half of it, up to 9223372036854775807fs. A literal written directly as the delay of
