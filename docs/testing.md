@@ -36,8 +36,12 @@ order. `await` advances simulation time (see
 [simulation.md](simulation.md)), and a process-local `let` is a mutable local
 with ordinary sequential assignment. The fixed native scheduler runs several
 independently suspending foreground processes and background clocks. Each
-process yields at `await` or a settling boundary; its own continuation resumes
-when ready. These processes cooperate on one host thread, not OS threads.
+process yields at `await`; its own continuation resumes
+when ready. They run as the processes of a VHDL testbench do: they start
+with the hardware at time zero, a variable the design or a second process
+sees is a signal whose writes take effect a delta cycle later, and the design
+is read after a wait (see "A test is a VHDL testbench" in
+[simulation.md](simulation.md)). These processes cooperate on one host thread, not OS threads.
 Test processes receive stable process/block/local and
 value IDs plus validated branch, match, loop, suspension, and termination CFGs
 inside `Design::process_ir`; hardware processes and test stimulus execute from

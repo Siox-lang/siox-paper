@@ -1532,7 +1532,9 @@ The rules are:
   labels inside one process share that process's namespace (`E-P002` on a
   duplicate).
 - Persistent signal assignments take effect at the end of the process/event
-  step. Process-local `let` bindings update immediately.
+  step. Process-local `let` bindings update immediately. In a test, a `let`
+  of the entity that the design or a second process sees is such a signal;
+  one that a single process uses alone is that process's variable.
 - Entity instances, persistent state declarations, constants, and helper
   functions are declared at impl scope, outside processes. Generate `for`/`if`
   constructs that create instances are also structural and stay outside.
@@ -1783,9 +1785,9 @@ Diagnostics and resolution:
   than executing again for each projected struct/array leaf.
 - W-P014 reports two unconditional assignments to the same target only within
   a hardware driver context, where source-order override makes the earlier
-  assignment unobservable. It does not apply to `#[test]` stimulus: native
-  test executables settle after each connected-signal write, so adjacent writes
-  can intentionally form an observable pulse without an intervening `await`.
+  assignment unobservable. It does not apply to `#[test]` stimulus, though
+  there too the last of two writes without a wait between them is the one
+  the design sees, as in VHDL: a pulse needs an `await` between its edges.
 - Missing default assignment that creates latch-like behavior. What a process
   does not write holds, as in VHDL, element by element: with `if en == '1' {
   r[3..0] = d[3..0]; }` the low half keeps its value while `en` is `'0'`,
@@ -3038,8 +3040,8 @@ Semantics:
   numeric assignments, not implicit packed-vector resizes. The destination
   constraint governs validity and storage; widening sign-extends the value.
 - **Runtime range check**: every dynamic driver/update is checked before
-  destination truncation. A write that takes effect at once (to a local, or to
-  a testbench's own `let`) is checked where it is made: a value outside the
+  destination truncation. A write to a local or to a testbench's own `let`
+  is checked where it is made: a value outside the
   range stops the process there, as an index out of range does, and nothing
   after it runs. A local's failure names that assignment; a testbench `let`'s
   names its declaration, as stimulus does. A read of a ranged local therefore
@@ -4260,9 +4262,10 @@ An edge or condition may take a timeout, `for <time>`, as VHDL's
 passed, whichever is first, and the statements after it re-read the condition
 to tell which (`assert!(done == '1', "no response within 8 µs");`). The
 timeout must be a time, and a plain delay is not given one (`await 5ns for
-10ns` is an error). A condition that holds already does not
-wait; one that does not is read again when something it reads changes, a signal
-or a variable of the test, as in VHDL's `wait until`. When the trigger
+10ns` is an error). A condition is read when something it reads changes, a signal
+or a variable of the test, as in VHDL's `wait until`: one that holds already
+is waited for all the same, until such a change leaves it true (or the
+timeout ends the wait). When the trigger
 fires the process goes on in that delta cycle, again as in VHDL: after
 `await clk.rising();` a register clocked by `clk` still holds its value from
 before the edge (read it after `await clk.falling();`, or one edge later),
@@ -4311,11 +4314,16 @@ impl CounterTest {
 
 Native tests may use several independently suspending foreground processes
 plus self-toggle clock processes. All selected processes become ready after
-ordered initialization and hardware bootstrap. Each has its own continuation,
+ordered initialization, together with the hardware, in the first delta cycle
+of time zero. Each has its own continuation,
 and an `await` suspends only that process. Clocks become ready regardless of
 where they are declared relative to stimulus. The fixed scheduler cooperatively
 dispatches ready entries in stable process-ID order on one host thread; it
 never runs one foreground process to completion before starting the others.
+A test's processes follow VHDL's rules for a testbench: a variable the design
+or a second process sees is a signal, written a delta cycle later, and the
+design is read after a wait ([simulation.md](simulation.md), "A test is a
+VHDL testbench").
 Parallel host-thread execution remains a Phase 2 runtime optimization.
 
 Exact test-time syntax can be simplified for MVP.
