@@ -275,6 +275,9 @@ the value: a bare `let x = e` is an error (`E-P012`). This is the single
 declaration form for signals, locals, and instances alike; an instance's
 connections are a name-less block that takes its type from the annotation:
 
+A `let` is in scope after it: in `let x: T = x + 1;` the initializer reads an
+outer `x`.
+
 ```siox
 let count: unsigned<8>;                    // signal
 let value: unsigned<8> = 0;                // signal with reset value
@@ -832,7 +835,8 @@ a test.
   an error, as is any other mode.
 - `#[track_caller]` on a function reports its failures where it is called
   (below). Anywhere but on a `fn` it is an error, as is an argument.
-- `#[derive(Eq, Ord)]` on a struct writes its comparison impls (below).
+- `#[derive(Eq, Ord, Add, ..)]` on a struct writes its comparison and operator
+  impls (below).
 - `#[vector]` on a newtype over an array makes it a vector family
   (§3.28): `#[vector] struct Flags([Bit]);`. It takes no value. On anything
   but a struct over an array (or over another family) it is `E-P043`.
@@ -845,8 +849,15 @@ every instance (`impl<A, B> Eq<Pair<A, B>> for Pair<A, B>`), and a newtype
 compares its value as its base. The impls belong to the struct's module, so
 coherence is never in question; the trait is always `core`'s, also beside a
 trait `Eq` of the module's own. An error in one (a field whose type has no
-`==`) is shown in the written code, noted with the derive it came from. Any
-other trait, and a generic newtype for now, is `E-P040`. `Resolve` does not
+`==`) is shown in the written code, noted with the derive it came from. A newtype
+also derives operators: `Add`, `Sub`, `Mul`, `Div`, `Rem`, `Neg`, `Not`, `And`,
+`Or`, `Xor`, `Shl` and `Shr`. Each is its base's operator on the values, wrapped
+again: `#[derive(Div)] struct Celsius(signed<8>);` divides two `Celsius` into a
+`Celsius`. The right operand is the newtype; a shift's count is an `integer`. A
+failure in one (a division by zero) is reported at the line that uses the
+operator. A base without the operator is an error in the written impl. An
+operator on a struct with several fields, on a tuple struct or on a `#[vector]`
+family is `E-P040`, as is any other trait. `Resolve` does not
 derive: a struct with fields has no `Resolve` impl, because a driven struct
 resolves leaf by leaf.
 
@@ -1268,7 +1279,11 @@ match c {
 A variant pattern binds its fields' names for that arm (`Command::Read(addr)`,
 `Command::Write { addr, .. }`); `_` skips one, and a field takes any pattern
 (`Some(0..15)`, `Command::Write { addr: 0x10, data }`), arms tried in order. Every variant must be covered, or `_`
-present. A sum type is a tag (the variant) and its variants' fields. Only
+present. A name in a pattern is the variant or constant of that name in scope,
+whatever its case, as in Rust: after `use self::State::Idle`, `Some(Idle)`
+matches that variant, and `Some(LIMIT)` the constant's value. The nearest
+declaration decides, so a parameter or a local hides a constant; a name that is
+neither binds. A constant pattern needs a type with an order, or an enum. A sum type is a tag (the variant) and its variants' fields. Only
 the tagged variant is ever read, so in memory the variants share one region
 after the tag, as wide as the widest (`Command` above is its tag plus 48
 bits, not 64). In hardware each field is still its own signal; sharing them
@@ -1522,7 +1537,12 @@ The rules are:
   that same process can override earlier assignments under their conditions.
 - A bare assignment outside a process is concurrent and forms its own driver
   context. Several such assignments to one unresolved signal are conflicting
-  drivers; a type implementing `Resolve` folds them.
+  drivers; a type implementing `Resolve` folds them. A port connection may be
+  written after the declaration (`e.step = step;`); it is the same connection as
+  one in the block and follows its source. In a test, assignments outside
+  processes are concurrent too, unless another statement such as `await` also
+  stands there; then all of them run in order, once. A test does not resolve
+  several drivers of a name it declares: two such assignments are `E-P014`.
 - Any assignment may carry a label, concurrent or inside a process, including
   indexed, field, compound and `after`-delayed ones: `sum: y = a + b;`,
   `step: n = n + 1;`. Like a process label it is never required and never
@@ -1532,7 +1552,9 @@ The rules are:
   labels inside one process share that process's namespace (`E-P002` on a
   duplicate).
 - Persistent signal assignments take effect at the end of the process/event
-  step. Process-local `let` bindings update immediately.
+  step. Process-local `let` bindings update immediately. In a test, a `let`
+  of the entity that the design or a second process sees is such a signal;
+  one that a single process uses alone is that process's variable.
 - Entity instances, persistent state declarations, constants, and helper
   functions are declared at impl scope, outside processes. Generate `for`/`if`
   constructs that create instances are also structural and stay outside.
@@ -1783,9 +1805,9 @@ Diagnostics and resolution:
   than executing again for each projected struct/array leaf.
 - W-P014 reports two unconditional assignments to the same target only within
   a hardware driver context, where source-order override makes the earlier
-  assignment unobservable. It does not apply to `#[test]` stimulus: native
-  test executables settle after each connected-signal write, so adjacent writes
-  can intentionally form an observable pulse without an intervening `await`.
+  assignment unobservable. It does not apply to `#[test]` stimulus, though
+  there too the last of two writes without a wait between them is the one
+  the design sees, as in VHDL: a pulse needs an `await` between its edges.
 - Missing default assignment that creates latch-like behavior. What a process
   does not write holds, as in VHDL, element by element: with `if en == '1' {
   r[3..0] = d[3..0]; }` the low half keeps its value while `en` is `'0'`,
@@ -3037,9 +3059,16 @@ Semantics:
 - Assignments between differently constrained `integer` values are ordinary
   numeric assignments, not implicit packed-vector resizes. The destination
   constraint governs validity and storage; widening sign-extends the value.
+  A connection is such an assignment, in each direction: a port may have another
+  range than the signal or variable it is connected to, and every value is
+  checked against the range of where it arrives. An `inout` port's net must be in
+  both ranges. `integer` and `natural` do not connect without a conversion, with
+  a range or without. `natural<lo..hi>` is checked like `integer<lo..hi>`; its
+  bounds are never negative. Assigning or connecting a whole array or struct
+  converts and checks each number against the destination's range.
 - **Runtime range check**: every dynamic driver/update is checked before
-  destination truncation. A write that takes effect at once (to a local, or to
-  a testbench's own `let`) is checked where it is made: a value outside the
+  destination truncation. A write to a local or to a testbench's own `let`
+  is checked where it is made: a value outside the
   range stops the process there, as an index out of range does, and nothing
   after it runs. A local's failure names that assignment; a testbench `let`'s
   names its declaration, as stimulus does. A read of a ranged local therefore
@@ -3190,6 +3219,14 @@ conversion like any other. `S(x)` of `struct S(signed<8>);` converts `x` as
 hold stops as it would there. A written conversion of a newtype's value
 (`integer(s)`, `real(q)`) goes through its base, unless a `From` is written for
 the newtype itself.
+
+So a `struct` newtype has only the operators and comparisons it defines or
+derives (§3.5): `a / b` on `struct Celsius(signed<8>);` is an error until
+`Celsius` has a `Div`. `type Celsius = signed<8>;` is the way to have everything
+of the base. A literal beside a newtype over a vector is one of it, as in
+`let c: Celsius = 1;`; any other value is converted by hand. A literal pattern on
+such a newtype needs its `Eq`, a range pattern its `Ord`. Enums keep their own
+`==` and `!=`.
 
 An enum's base must itself be an enum. **An enum does not declare a storage
 width.** Its width is derived, wide enough to hold every value it can take —
@@ -4260,9 +4297,10 @@ An edge or condition may take a timeout, `for <time>`, as VHDL's
 passed, whichever is first, and the statements after it re-read the condition
 to tell which (`assert!(done == '1', "no response within 8 µs");`). The
 timeout must be a time, and a plain delay is not given one (`await 5ns for
-10ns` is an error). A condition that holds already does not
-wait; one that does not is read again when something it reads changes, a signal
-or a variable of the test, as in VHDL's `wait until`. When the trigger
+10ns` is an error). A condition is read when something it reads changes, a signal
+or a variable of the test, as in VHDL's `wait until`: one that holds already
+is waited for all the same, until such a change leaves it true (or the
+timeout ends the wait). When the trigger
 fires the process goes on in that delta cycle, again as in VHDL: after
 `await clk.rising();` a register clocked by `clk` still holds its value from
 before the edge (read it after `await clk.falling();`, or one edge later),
@@ -4311,11 +4349,16 @@ impl CounterTest {
 
 Native tests may use several independently suspending foreground processes
 plus self-toggle clock processes. All selected processes become ready after
-ordered initialization and hardware bootstrap. Each has its own continuation,
+ordered initialization, together with the hardware, in the first delta cycle
+of time zero. Each has its own continuation,
 and an `await` suspends only that process. Clocks become ready regardless of
 where they are declared relative to stimulus. The fixed scheduler cooperatively
 dispatches ready entries in stable process-ID order on one host thread; it
 never runs one foreground process to completion before starting the others.
+A test's processes follow VHDL's rules for a testbench: a variable the design
+or a second process sees is a signal, written a delta cycle later, and the
+design is read after a wait ([simulation.md](simulation.md), "A test is a
+VHDL testbench").
 Parallel host-thread execution remains a Phase 2 runtime optimization.
 
 Exact test-time syntax can be simplified for MVP.
