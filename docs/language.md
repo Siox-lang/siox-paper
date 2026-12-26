@@ -835,7 +835,8 @@ a test.
   an error, as is any other mode.
 - `#[track_caller]` on a function reports its failures where it is called
   (below). Anywhere but on a `fn` it is an error, as is an argument.
-- `#[derive(Eq, Ord)]` on a struct writes its comparison impls (below).
+- `#[derive(Eq, Ord, Add, ..)]` on a struct writes its comparison and operator
+  impls (below).
 - `#[vector]` on a newtype over an array makes it a vector family
   (§3.28): `#[vector] struct Flags([Bit]);`. It takes no value. On anything
   but a struct over an array (or over another family) it is `E-P043`.
@@ -848,8 +849,15 @@ every instance (`impl<A, B> Eq<Pair<A, B>> for Pair<A, B>`), and a newtype
 compares its value as its base. The impls belong to the struct's module, so
 coherence is never in question; the trait is always `core`'s, also beside a
 trait `Eq` of the module's own. An error in one (a field whose type has no
-`==`) is shown in the written code, noted with the derive it came from. Any
-other trait, and a generic newtype for now, is `E-P040`. `Resolve` does not
+`==`) is shown in the written code, noted with the derive it came from. A newtype
+also derives operators: `Add`, `Sub`, `Mul`, `Div`, `Rem`, `Neg`, `Not`, `And`,
+`Or`, `Xor`, `Shl` and `Shr`. Each is its base's operator on the values, wrapped
+again: `#[derive(Div)] struct Celsius(signed<8>);` divides two `Celsius` into a
+`Celsius`. The right operand is the newtype; a shift's count is an `integer`. A
+failure in one (a division by zero) is reported at the line that uses the
+operator. A base without the operator is an error in the written impl. An
+operator on a struct with several fields, on a tuple struct or on a `#[vector]`
+family is `E-P040`, as is any other trait. `Resolve` does not
 derive: a struct with fields has no `Resolve` impl, because a driven struct
 resolves leaf by leaf.
 
@@ -1529,7 +1537,12 @@ The rules are:
   that same process can override earlier assignments under their conditions.
 - A bare assignment outside a process is concurrent and forms its own driver
   context. Several such assignments to one unresolved signal are conflicting
-  drivers; a type implementing `Resolve` folds them.
+  drivers; a type implementing `Resolve` folds them. A port connection may be
+  written after the declaration (`e.step = step;`); it is the same connection as
+  one in the block and follows its source. In a test, assignments outside
+  processes are concurrent too, unless another statement such as `await` also
+  stands there; then all of them run in order, once. A test does not resolve
+  several drivers of a name it declares: two such assignments are `E-P014`.
 - Any assignment may carry a label, concurrent or inside a process, including
   indexed, field, compound and `after`-delayed ones: `sum: y = a + b;`,
   `step: n = n + 1;`. Like a process label it is never required and never
@@ -3044,6 +3057,13 @@ Semantics:
 - Assignments between differently constrained `integer` values are ordinary
   numeric assignments, not implicit packed-vector resizes. The destination
   constraint governs validity and storage; widening sign-extends the value.
+  A connection is such an assignment, in each direction: a port may have another
+  range than the signal or variable it is connected to, and every value is
+  checked against the range of where it arrives. An `inout` port's net must be in
+  both ranges. `integer` and `natural` do not connect without a conversion, with
+  a range or without. `natural<lo..hi>` is checked like `integer<lo..hi>`; its
+  bounds are never negative. Assigning or connecting a whole array or struct
+  converts and checks each number against the destination's range.
 - **Runtime range check**: every dynamic driver/update is checked before
   destination truncation. A write that takes effect at once (to a local, or to
   a testbench's own `let`) is checked where it is made: a value outside the
@@ -3197,6 +3217,14 @@ conversion like any other. `S(x)` of `struct S(signed<8>);` converts `x` as
 hold stops as it would there. A written conversion of a newtype's value
 (`integer(s)`, `real(q)`) goes through its base, unless a `From` is written for
 the newtype itself.
+
+So a `struct` newtype has only the operators and comparisons it defines or
+derives (§3.5): `a / b` on `struct Celsius(signed<8>);` is an error until
+`Celsius` has a `Div`. `type Celsius = signed<8>;` is the way to have everything
+of the base. A literal beside a newtype over a vector is one of it, as in
+`let c: Celsius = 1;`; any other value is converted by hand. A literal pattern on
+such a newtype needs its `Eq`, a range pattern its `Ord`. Enums keep their own
+`==` and `!=`.
 
 An enum's base must itself be an enum. **An enum does not declare a storage
 width.** Its width is derived, wide enough to hold every value it can take —
