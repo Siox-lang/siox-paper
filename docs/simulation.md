@@ -24,11 +24,13 @@ per-signal `event` flags):
 
 1. Evaluate combinational drivers to a **fixpoint** (re-run until nothing
    changes).
-2. Snapshot the settled values and mark `event[i]` where `cur != old`.
+2. Snapshot the settled values and mark `event[i]` where a value is not
+   what the last settle left.
 3. Fire event blocks—each computes its next state from the **pre-commit**
    values (so `x::old` and same-cycle reads see the value before the edge).
-4. Commit next-state writes, advance `old` to the snapshot, and start another
-   delta if the commit or a derived connection changed anything.
+4. Commit next-state writes; a signal that changes keeps in `old` the value
+   it had (it stays until the next change, as VHDL's `'last_value`). Start
+   another delta if the commit or a derived connection changed anything.
 
 **A design that never settles fails.** `q = en and not q;` changes in every
 delta cycle, so time could never advance. After 10000 delta cycles without

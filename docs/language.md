@@ -1355,8 +1355,13 @@ x::event
     true if x changed value during the current simulation step/delta cycle
 
 x::old
-    value of x before the current update/event
+    value of x before its last change
 ```
+
+`x::old` is VHDL's `'last_value`: it stays until `x` changes again, so it can
+be read at any time, not only where `x::event` is true. Before the first
+change it is the value `x` starts with. To ask whether `x` changed in this
+delta cycle, read `x::event`; `x != x::old` is true from the first change on.
 
 Enum example:
 
@@ -1431,15 +1436,21 @@ For structs:
 
 ```text
 p::event = any field changed
-p::old   = previous full struct value
+p::old   = each field's value before that field's last change
 ```
 
 For arrays:
 
 ```text
 array::event = any element changed
-array::old   = previous full array value
+array::old   = the array's value before its last change
 ```
+
+A struct is a signal for each field, as a record in VHDL: `p::old` after
+`p.a` and then `p.b` changed holds both values from before, not `p.a` as it is
+now. An array that is one signal has one old value, the array before the last
+change of any element; an array of wires is a signal for each element and has
+each element's own. Read `x::old` where `x::event` is true and the two agree.
 
 ---
 
@@ -1509,7 +1520,7 @@ impl Register {
         }
     }
 
-    changed = q != q::old;  // concurrent assignment, outside the process
+    changed = q::event;  // concurrent assignment, outside the process
 }
 ```
 
@@ -3838,9 +3849,11 @@ Simulate Phase 1 digital designs.
 For every digital value:
 
 ```text
-x::old = value of x before the current committed change
+x::old = value of x before its last committed change
 x      = current value after the committed change
 ```
+
+It is kept until the next change (VHDL's `'last_value`).
 
 ### `'event` rule
 
