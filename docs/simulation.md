@@ -100,11 +100,14 @@ earliest pending event and advances to it:
   separates timed suspension from a normalized trigger CFG. A level
   condition is checked immediately, while an edge always suspends before its
   first check. False triggers wake and re-evaluate after committed state changes;
-  a true trigger waits for reactive delta cycles to settle before the following
-  statement runs. An edge or condition may take a timeout, `for <time>`:
+  on a true trigger the following statement runs in the same delta cycle, as
+  after VHDL's `wait until`: the process reads what the processes woken with
+  it read, so a register clocked by the edge it waited for still holds its
+  value from before that edge, and what the process writes next is sampled
+  at the edge after. An edge or condition may take a timeout, `for <time>`:
   the first suspension also arms a timer (a resume event at the timeout
-  block); the settle after a met trigger disarms it, so a timer never
-  resumes a process that has moved on. A timer that comes due in the same
+  block); a met trigger disarms it, so a timer never resumes a process that
+  has moved on. A timer that comes due in the same
   time step as a waking change (only a zero timeout can) ends the wait as
   timed out. A future external-simulator adapter may own time through the
   same scheduler ABI.

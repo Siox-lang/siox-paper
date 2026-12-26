@@ -4297,7 +4297,11 @@ to tell which (`assert!(done == '1', "no response within 8 µs");`). The
 timeout must be a time, and a plain delay is not given one (`await 5ns for
 10ns` is an error). A condition that holds already does not
 wait; one that does not is read again when something it reads changes, a signal
-or a variable of the test, as in VHDL's `wait until`. Edge
+or a variable of the test, as in VHDL's `wait until`. When the trigger
+fires the process goes on in that delta cycle, again as in VHDL: after
+`await clk.rising();` a register clocked by `clk` still holds its value from
+before the edge (read it after `await clk.falling();`, or one edge later),
+and a value the process writes next is sampled at the following edge. Edge
 and condition forms are driven by the background clocks — the scheduler steps
 the clocks until the trigger fires. The scheduler is compiled into the native
 test binary. (`wait`/`tick` remain for straight-line, self-clocked stimulus.)
@@ -4333,6 +4337,7 @@ impl CounterTest {
         for i in 0..9 {            // inclusive: 0,1,...,9 — ten rising edges
             await clk.rising();
         }
+        await clk.falling();       // the tenth edge is counted a delta later
 
         assert!(count == 10, "counter should increment 10 times");
     }

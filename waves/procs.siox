@@ -42,7 +42,7 @@ impl CounterTest {
     monitor: process {
         for i in 0..7 {
             await clk.rising();
-            print!("count = {}", count);    // after this edge has settled
+            print!("count = {}", count);    // as it was before this edge
         }
     }
 }
