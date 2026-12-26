@@ -160,7 +160,7 @@ testbenches, at any width:
 | `checked_add`, `checked_sub`, `checked_mul`, `checked_div`, `checked_rem`, `checked_neg`, `checked_shl`, `checked_shr`, `checked_pow` | `unsigned`, `signed` | the result as `Some(..)`, or `None` where it would wrap or has none; `signed` also `checked_abs` |
 | `overflowing_add(rhs)`, `overflowing_sub(rhs)`, `overflowing_mul(rhs)` | `unsigned`, `signed` | the wrapped result and whether it wrapped |
 | `unsigned<8>::from_str_radix(text, radix)` | `unsigned`, `signed` | a `Result`; a radix outside 2..36 stops the test |
-| `rotate_left(n)`, `rotate_right(n)` | `unsigned` | shifted, with the bits off one end coming in at the other |
+| `rotate_left(n)`, `rotate_right(n)` | `unsigned` | shifted, with the bits off one end coming in at the other; only the elements move, so a metavalue and a weak `'L'`/`'H'` stay what they are, as numeric_std's |
 | `is_power_of_two()` | `unsigned` | `Bool`: exactly one bit set |
 | `next_power_of_two()` | `unsigned` | the smallest power of two not below `self`; 1 for zero, zero when it does not fit |
 | `abs_diff(rhs)` | `unsigned` | the distance, which cannot overflow |

@@ -87,6 +87,13 @@ earliest pending event and advances to it:
   to the replacement value is retained. Composite and overlapping whole/slice
   targets are edited per physical scalar subelement. Explicit `transport` and
   custom `reject` syntax are not part of Phase 1.
+  A plain write (`x = 7;`) of a signal by a process of a test that also writes
+  it with a delay is a write `after 0fs` on the same projected waveform, as
+  `x <= 7;` is in VHDL: it deletes that process's pending delayed writes of
+  `x`, and a delayed write of another value after it in the same delta cycle
+  replaces it by the inertial rule. So `rst = '1'; rst = '0' after 12ns;` with
+  no wait between gives no pulse; `rst = '1'; await 0fs; rst = '0' after 12ns;`
+  does. A computed delay that is negative fails the test at the assignment.
 - **`await`** is the single timing primitive in a testbench, in three forms:
 
   ```siox
