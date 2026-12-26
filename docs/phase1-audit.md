@@ -54,7 +54,7 @@ with the reconciled language document included in its frozen input identity.
 | 5. Lower digital simulation IR | Canonical source-value/CFG tests and the seven-case public API rejection regression pass in both modes; frontend hardware roots bind before normalization, procedural lowering retains the same arena, and derived forms are validated against CFGs. |
 | 6. Simulate combinational/sequential behavior | Native mux/register/counter/FSM, procedure/value CFG, initializer and event tests; check values and time, not just exit status. |
 | 7. Event/old for all digital/discrete values | Scalar, enum, real, nested struct/directed array and 128-bit X/Z snapshot tests and waveforms. `packet_struct_event` is the named aggregate/history example. |
-| 8. Run test entities | Native descriptors, list/filter tests and all-root initialization under a qualified test filter; unselected ordinary stimulus must not run. |
+| 8. Run test entities | Native descriptors, list/filter tests and a test run that initializes and runs only the selected test's own declarations, hardware and connections, as VHDL elaborates each testbench by itself; another test's design that never settles must not affect it. |
 | 9. Assertions | Passing/failing severity/native tests, exact source failure locations and failure-before-later-effects coverage. |
 | 10. Waveforms | Native VCD profiles and independent FST decoding/semantic parity in both storage modes; validate empty-FST rejection separately. |
 | 11. Useful diagnostics | Frontend diagnostic tests and native range/index/file/UTF-8/assertion failure tests, with spans and no subsequent observable effects. |

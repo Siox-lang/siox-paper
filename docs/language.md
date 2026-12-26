@@ -58,7 +58,8 @@ precise reference.
   `E-P022` (“instance was not elaborated”), while leaving that slot unused is
   legal.
 - **Generate-scope signals.** A `let` in a generate body that a process of
-  the body uses is a signal of that scope, as a signal declared in a VHDL
+  the body uses or that a port of an instance of the body is connected to is a
+  signal of that scope, as a signal declared in a VHDL
   `generate` block, named the way the generate's instances are. A labelled
   generate is a scope, and a labelled loop one scope per iteration: in
   `stages: for k in 0..2 { let r: unsigned<8>; .. }` each iteration has its
@@ -1341,6 +1342,9 @@ For attribute reads, local value bindings shadow module qualifiers, including `s
 inside a method, `self::width` reads an attribute, not a module constant.
 Use the module's name for a module constant there, or `Self::name` for a
 static member of the implementing type.
+A port of the entity and a field of the receiver do the same: in a module `m`,
+`m::event` and `m::old` of a port `m` are the port's attributes, as `m'event`
+is in VHDL, and `m::LIMIT` is still the module's constant.
 Implicit field names do not hide type qualifiers; write `self.field::length`
 to read an attribute of a field whose name also denotes a type.
 Apostrophes are only character-literal delimiters (`'0'`, `'X'`); the former
@@ -1375,7 +1379,10 @@ x::old
 
 `x::old` is VHDL's `'last_value`: it stays until `x` changes again, so it can
 be read at any time, not only where `x::event` is true. Before the first
-change it is the value `x` starts with. To ask whether `x` changed in this
+change it is the value `x` starts with. For an input of a design that is the
+value the connected signal was declared with, as `'last_value` of a port is
+that of its actual: with a test's `let x: integer = 5;` connected to an input
+`d`, `d::old` is 5 until `x` changes. To ask whether `x` changed in this
 delta cycle, read `x::event`; `x != x::old` is true from the first change on.
 
 Enum example:
@@ -1488,11 +1495,13 @@ trait ClockLike {
 
 impl ClockLike for Logic {
     fn rising() -> Bool {
-        return self::event and self::old == '0' and self == '1';
+        return self::event and (self::old == '0' or self::old == 'L')
+            and (self == '1' or self == 'H');
     }
 
     fn falling() -> Bool {
-        return self::event and self::old == '1' and self == '0';
+        return self::event and (self::old == '1' or self::old == 'H')
+            and (self == '0' or self == 'L');
     }
 
     fn edge() -> Bool {
@@ -1501,7 +1510,10 @@ impl ClockLike for Logic {
 }
 ```
 
-(`impl ClockLike for Bit` is the same.)
+`rising` and `falling` of a `Logic` or `ULogic` read both values as `to_x01`
+does, as VHDL's `rising_edge` and `falling_edge`: a weak `'L'` to `'H'` is a
+rising edge too, and `'X'` to `'1'` is not. `impl ClockLike for Bit` compares
+with `'0'` and `'1'` alone.
 
 Usage:
 
@@ -1728,6 +1740,27 @@ A port driven this way counts as connected (no missing-connection error), and
 block connection. The forms may be combined: connect some ports in the block
 and the rest post-declaration.
 
+**A port has one actual.** Outside a process, `inst.port = x;` connects the
+port. `x = inst.port;` connects an output, or a part of one, that has no
+connection yet; `x` is then the port's actual, as `port => x` is in VHDL. A
+further read of an output that is already connected, and any read of an input
+port, is an ordinary concurrent assignment, one delta cycle later:
+
+```siox
+let s1: Inc = { .a = a, .y = m };
+tap = s1.y;     // y is connected to m already: tap <= m
+was = s1.a;     // an input: was <= a
+
+let s2: Inc = {};
+s2.a = a;
+q = s2.y;       // the first read connects the output: y => q
+tap2 = s2.y;    // a further read is an assignment: tap2 <= q
+```
+
+The rule is the same for a plain instance, an element of an instance array
+(`st[0].a = a; y = st[0].y;`) and a generated instance, in an entity and in a
+test.
+
 ---
 
 ### 3.13 Sequential assignments use next-state semantics
@@ -1940,6 +1973,11 @@ let u: unsigned<8> = unsigned<8>(value);
 
 This is especially important for `Logic` to `Bit` because unknown/high-impedance states may need explicit handling.
 
+std has these as `From` implementations (`std/logic.siox`). `Bit(l)` of a
+`Logic` or a `ULogic` is std_logic_1164's `to_bit`: `'1'` for `'1'` and the
+weak `'H'`, `'0'` for every other value, the metavalues too. `Logic(b)` and
+`ULogic(b)` of a `Bit` are `to_stdulogic`: `'1'` for `'1'` and `'0'` for `'0'`.
+
 ---
 
 
@@ -1961,11 +1999,19 @@ that does not fit is a compile error: `let s: signed<8> = 200;`,
 `let u: unsigned<8> = -1;`. A hexadecimal, octal or binary literal is a bit
 pattern: `let s: signed<8> = 0xFF;` is -1. A written conversion keeps the low
 bits: `unsigned<8>(n)`. Arithmetic of a vector and an `integer` still wraps in
-the vector: `u + n`, also for a negative `n`.
+the vector: `u + n`, also for a negative `n`. A comparison of a vector with an
+`integer` compares the numbers, as numeric_std does: the integer is not cut to
+the vector's bits first, so 200 in an `unsigned<8>` is less than 300 and is not
+456. A constant beside a vector must still fit its bits. A metavalue in the
+vector makes the comparison false, and `!=` true.
 
 `integer(v)` and `natural(v)` give the number a vector holds, by its sign for a
 `signed`. They stop the test when the result does not have it: a negative
 `signed` as a `natural`, or an `unsigned<64>` past 2^63 - 1 as an `integer`.
+A vector that holds a metavalue gives 0, whatever its other elements are:
+`integer(v)` of "01X1" is 0, and a memory read at the address "1X" reads word 0.
+numeric_std's `to_integer` gives 0 too, and warns. `'L'` and `'H'` count as
+`'0'` and `'1'`.
 
 Between vectors a conversion is a **raw resize**, zero-extend or truncate, unless the
 target family declares `impl From<S> for T` for the source's type (below).
@@ -1978,12 +2024,16 @@ bit pattern is read explicitly with `core::intrinsics::to_bits(r)`, a
 promoted to `real` implicitly, by value, where a `real` is expected
 (`let r: real = n;`, `1.5 + n`). The compiler tracks no signedness (§3.10);
 std's `From<signed> for signed` is what makes `signed<16>(s)` copy the sign
-bit, as VHDL's `resize` (narrowing keeps the low bits):
+bit, as VHDL's `resize` does when it widens:
 
 ```siox
 z = signed<16>(s);   // -56 stays -56
 k = integer(s);      // the number; sext(s) is the same
 ```
+
+Narrowing a `signed` keeps the low bits, as wrapping arithmetic does. This is
+not what VHDL's `resize` does: numeric_std keeps the sign bit and the rightmost
+bits. -75 of a `signed<8>` in 4 bits is 5 here and -3 there.
 
 `resize(x, n)` takes its width as a value argument because the language is
 static — a const-evaluable value argument in width position *is* a generic
@@ -2051,6 +2101,13 @@ integer  →  unsigned / signed  →  ufixed / sfixed  →  float<W, M>  →  re
   `signed<9>`; `sfixed<8, 4> + sfixed<12, 6>` is an `sfixed<12, 6>`;
   `sfixed<8, 4> + unsigned<8>` is an `sfixed<13, 4>`. Two floats take the
   wider exponent and mantissa.
+- **An `unsigned` and a `signed` meet without a conversion, and the result
+  wraps.** numeric_std has no such operator. The operation wraps in the
+  promoted vector as other vector arithmetic does, for a vector is bits, not a
+  range: 200 of an `unsigned<8>` plus 100 of a `signed<8>` is -212 in the
+  `signed<9>`. A comparison compares the numbers: 200 of an `unsigned<8>` is
+  greater than -56 of a `signed<8>`. Storing a `signed` in an `unsigned`, or
+  the reverse, needs a written conversion.
 - **A promotion is the constructor**: an operand becomes `T(x)` through std's
   `impl From<S> for T`. The promoted format holds every value of the
   operand's, so the impl takes its exact path, chosen on formats alone
@@ -2061,7 +2118,10 @@ integer  →  unsigned / signed  →  ufixed / sfixed  →  float<W, M>  →  re
   value; into `real` it is `impl From<T> for real`.
 - **An `integer` beside a fixed or float format is its value**: `s + 1` adds
   1.0, and `x == 40` compares the number; `integer(x) == 40` compares the raw
-  word. Beside `unsigned`/`signed`, where the two agree, nothing changes.
+  word. Beside `unsigned`/`signed`, where the two agree, nothing changes: a
+  comparison compares the numbers, also for an integer the vector cannot hold
+  (`u < n` with `n` at 300 is true for an `unsigned<8>` at 200), and
+  arithmetic wraps in the vector.
 - **Storing stays strict** (§3.12): only a value of the place's own type
   stores without a conversion, so a promoted result is written back with
   `T(x)` or `T::resize(x, ..)`, where rounding and overflow are chosen:
@@ -2762,6 +2822,13 @@ let lanes: [Bit; 0x3..0b0];
 let rate: real = 1_000.25_5;
 ```
 
+A real literal may have an exponent, as in Rust and VHDL: `1.5e3` is 1500.0
+and `2.5e-1` is 0.25. The exponent is `e` or `E`, an optional sign and digits.
+A decimal literal with an exponent is a real with or without a fraction: `1e3`
+is a real. A unit may follow (`1.5e3ns`). An `e` with no digit behind it is a
+suffix, an `e` in a hexadecimal literal is a digit, and an exponent of more
+than four digits is an error.
+
 A numeric literal may carry an adjacent identifier suffix (no space):
 
 ```siox
@@ -2904,10 +2971,12 @@ re-exported operator behaves identically to one declared in the entry file,
 without letting an unreferenced module change expression grouping.
 
 Logical shifts are total operations: a shift count greater than or equal to
-the operand width produces zero. This applies identically in compiled design
-logic and native testbench expressions; it never inherits C undefined behavior
-or LLVM poison semantics. A constant expression can acquire a wider contextual
-width, so `unsigned<128>(1) << 64` remains a valid cross-word shift.
+the operand width produces zero, and so does a negative count. This is decided:
+VHDL's `shift_left(a, -1)` fails, and `a sll -1` shifts the other way. This
+applies identically in compiled design logic and native testbench expressions;
+it never inherits C undefined behavior or LLVM poison semantics. A constant
+expression can acquire a wider contextual width, so `unsigned<128>(1) << 64`
+remains a valid cross-word shift.
 
 **An operator keeps its receiver's format.** When an impl returns its own
 receiver type, the result has the receiver's declared index range as well as
@@ -3084,11 +3153,11 @@ Semantics:
   after it runs. A local's failure names that assignment; a testbench `let`'s
   names its declaration, as stimulus does. A read of a ranged local therefore
   always sees a value in its range, and an index of one needs no check of its
-  own when the range fits the array. A signal is checked as it commits, after
-  the delta, so a later write in the same delta can still return it to range,
-  and every scheduler settle validates stored ranged values. The first
-  violation is latched even if a later clock edge returns the signal to range;
-  the generated test executable fails with the signal path and declared
+  own when the range fits the array. A ranged signal is checked at the
+  assignment too, in a design and in a test alike, and the process stops there,
+  as in VHDL: `r = n; r = 3;` with `n` outside the range of `r` stops the test
+  at `r = n`, whatever the same process assigns after it in that delta cycle.
+  The generated test executable fails with the signal path and declared
   domain. Checks cover both design-internal assignments and external testbench
   stimulus before either is narrowed to the destination storage.
 - **A range holds wherever its type is written**: for a struct's field, an
@@ -3998,6 +4067,35 @@ overlapping whole/slice assignments are edited per scalar subelement. Phase 1
 does not expose explicit `transport` or custom `reject` syntax. See
 [simulation.md](simulation.md#simulation-time-and-the-event-wheel).
 
+**A plain write beside a delayed one is a write `after 0fs`.** Where a process
+of a test writes a signal with a delay, its plain writes of that signal
+(`x = 7;`) are writes `after 0fs` on the same projected waveform, as `x <= 7;`
+is `x <= 7 after 0 fs;` in VHDL. A plain write deletes that process's pending
+delayed writes of `x`. A delayed write of another value after it in the same
+delta cycle replaces it, by the inertial rule:
+
+```siox
+x = 1 after 5ns; await 1ns; x = 7;   // x is 7 at 1ns; the 1 never shows
+x = 7; x = 1 after 5ns;              // x is 1 at 5ns; the 7 never shows
+```
+
+So a plain write and a delayed write in one process with no wait between them
+give no pulse, as in VHDL. A wait between them lets the first value show:
+
+```siox
+rst = '1'; rst = '0' after 12ns;              // no pulse: rst never shows '1'
+rst = '1'; await 0fs; rst = '0' after 12ns;   // '1' for 12ns
+```
+
+A signal declared with the value (`let rst: Bit = '1';`) needs only the delayed
+write. A plain write of a signal that its process never writes with a delay is
+written as before, and so is a variable that one process alone uses.
+
+A computed delay that is negative (`x = 1 after b - a;`) fails the test where
+the assignment is made, as in VHDL and as a negative `await` does: the error is
+"`after` was given a negative time", with the line of the write, and the
+process does not go on. A computed delay of no time is a delta cycle.
+
 #### Generic functions and trait bounds
 
 A function may be generic over a type with an optional trait bound:
@@ -4147,6 +4245,32 @@ loop-iterable calls execute once at loop entry, not on each back-edge. Reading
 a parameter before a mutating call snapshots that value without redirecting
 the parameter's writable alias; subsequent reads observe immediate writes.
 
+**A parameter that the function only reads holds the value at the call**, as
+VHDL's parameter of class constant. It does not change when the caller's
+variable is written through another parameter, nor when a signal given for it
+changes during a wait inside the function:
+
+```siox
+fn twice_more(n: integer, v: integer) { n = n + v; n = n + v; }
+fn show_later(v: integer) { await 2ns; print!("the parameter is {}", v); }
+
+twice_more(a, a);   // a variable `a` of 10 becomes 30, not 40
+show_later(s);      // prints the value the signal `s` had at the call
+```
+
+A parameter stays the caller's object, for a signal the signal itself, when the
+function assigns it, waits on it (`await p == '1';`, `p::event`, `p::old`),
+calls a method on it (`clk.rising()`), or passes it to a function that does.
+There is no word for VHDL's `signal` in a parameter list, so the use decides.
+The catch: a function that polls a read-only parameter in a loop
+(`while done != '1' { await 1ns; }`) sees the value from the call, and never the
+change. Wait on it instead (`await done == '1';`).
+
+A call that writes a parameter given a test's signal reads the signal's current
+value, not its own pending write, as the same statements in the process do and
+as VHDL's signal parameter does: `twice_more(a, 10)` on a signal `a` of 7
+leaves it at 17 a delta cycle later, not at 27.
+
 Testbench functions may recurse. A function whose body is one value (`if`/
 `return` over operators and calls without effects: `fact`, `fib`, mutually
 recursive `even`/`odd`) calls one shared native copy, each call running only on
@@ -4159,7 +4283,9 @@ build one with loops does too. A frame saves each local
 with its X/Z plane. Its parameters are copies, and a written parameter is
 copied back to its argument when the call returns, so a parameter still writes
 through to the caller's local as in a plain call (copy-in/copy-out: the same
-variable passed for two parameters is where this differs from aliasing).
+variable passed for two parameters that are both written is where this differs
+from aliasing; a parameter that is only read holds the value at the call in a
+plain call too).
 Writing back to a signal or storage argument from a recursive function is a
 compile-time error (`E-P038`). Unsupported call forms must fail closed before argument or callee
 effects escape a failed inline. Reset-time impl declarations execute
@@ -4168,10 +4294,11 @@ ordinary stimulus. Calls may use loops, early returns and suspension here too;
 the same scheduler resumes them. Initialization that suspends advances time
 before ordinary processes start. A condition requiring hardware that has not
 started cannot bootstrap itself; without a future initializer event this fails
-explicitly. The combined native object resets/initializes every test root in
-object order for each test run, including filtered runs, but never runs an
-unselected root's ordinary stimulus or clock. Declarations after the first
-statement of a legacy implicit process retain that process's source ordering.
+explicitly. A test run initializes and runs only the selected test's own
+declarations, hardware and connections, as VHDL elaborates each testbench by
+itself; another test's design that never settles does not affect it.
+Declarations after the first statement of a legacy implicit process retain that
+process's source ordering.
 Packed return metadata and initialized DUT input bindings publish before
 hardware observes them; intermediate reset defaults are not waveform samples.
 Literal empty-string initializers retain their zero-element semantics without
@@ -4275,9 +4402,24 @@ fn next_id() -> integer {
 ```
 
 In a testbench process it acts as an ordinary local, since the body runs
-once. A generic function's `static let`, and `static let` in hardware (one
-register, where updates from separate processes conflict as E-P014), are
-reported as not supported yet.
+once. In a hardware process it is VHDL's process variable: each instance has
+its own, a write is read at once within one clock edge, and the value is kept
+to the next edge. It is written only under a clock edge; a write outside one is
+an error.
+
+```siox
+entity Sum { clk: Bit in, d: integer in, q: integer out, twice: integer out }
+impl Sum {
+    process {
+        static let v: integer = 0;
+        if clk.rising() { v = v + d; q = v; v = v + d; twice = v; v = v - d; }
+    }
+}
+```
+
+A generic function's `static let`, one in a process inside a generate block,
+and a call from hardware of a function that has one are reported as not
+supported yet.
 
 A numeric range `left..right` in a `for` is **inclusive and directional**, exactly
 like a bit slice or array range (§ Bits and slices): `0..2` visits `0, 1, 2`
