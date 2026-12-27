@@ -1983,6 +1983,18 @@ let u: unsigned<8> = unsigned<8>(value);
 
 This is especially important for `Logic` to `Bit` because unknown/high-impedance states may need explicit handling.
 
+`unsigned` and `signed` are unrelated in this sense: neither is stored in the
+other without a written conversion, in an assignment, an initial value, an
+argument, a return value, a field, an element or a connection.
+`let s: signed<8> = u;` is a type mismatch; `signed<8>(u)` rereads the bits and
+costs nothing. A concatenation has the type of its parts. One of each in an
+operation (`u + s`, `u > s`) is allowed and wraps like other vector arithmetic.
+
+A connection compares types as an assignment does, whichever way it is written:
+a port of another fixed-point format, or of a struct with other type arguments,
+is a mismatch. `Bit`, `Logic` and vectors of them connect to one another at a
+port.
+
 std has these as `From` implementations (`std/logic.siox`). `Bit(l)` of a
 `Logic` or a `ULogic` is std_logic_1164's `to_bit`: `'1'` for `'1'` and the
 weak `'H'`, `'0'` for every other value, the metavalues too. `Logic(b)` and
