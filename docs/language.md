@@ -31,16 +31,25 @@ precise reference.
   (`let dut: Sub; dut.a = x; y = dut.y;`). A struct literal also supports
   **spread-update** — `{ ..base, .x = v }` takes every field from `base` and
   overrides the listed ones.
+- **Every input is connected.** An input port that nothing connects is the
+  error `E-P005`: VHDL refuses an input without a default, and Siox has no
+  port defaults. An input is connected by a connection in the instance block
+  (`.a = x`), by `u.a = a;` after the declaration, by a write from a process
+  of a test (`dut.a = 1;`), or by a write to part of the port
+  (`dut.data[i] = 42;`). An output may stay unconnected. For a constant
+  input, connect a signal that holds the constant. The one exception is a slot
+  of an instance array that nothing wires at all (below).
 - **Instance arrays.** `let stage: [Sub; N];` declares and builds `N`
   instances, `stage[0]` to `stage[N - 1]`. `stage[i] = Sub { .a = x }`, or
   name-less `stage[i] = { .a = x }` (the element type being known), is sugar
   that connects that slot's ports — an `in` port to its value, an `out` port to
   the signal it drives, an `inout` to its net — as do port writes
   (`stage[i].a = x; y = stage[i].y;`); `stage[i] = {}` connects nothing. A
-  slot nothing wires still exists and simulates on its default inputs, which
-  is a constant in the waveform: in an array wired element by element that is
-  the warning `unwired_instance` (W-P021), otherwise each unconnected input's
-  `unconnected_input` (W-P012), as VHDL's `open` ports. In a testbench, a `for`
+  slot nothing wires at all, in an array where another slot is wired by a
+  construction (`stage[i] = { .. }`), still exists and simulates on its
+  default inputs, which is a constant in the waveform, with the warning
+  `unwired_instance` (W-P021). Any other input left unconnected is the error
+  `E-P005`, as for a single instance. In a testbench, a `for`
   over constant bounds that touches an instance array is a generate loop like
   a design's.
 - **Generate constructs.** A `for i in a..b { .. }` loop unrolls over a static
@@ -132,7 +141,9 @@ precise reference.
 - **Numeric vectors.** `unsigned<N>` / `signed<N>` are library types built on `Logic`
   vectors; signedness lives in the operator impls (signed's arithmetic shift,
   signed division and comparison), not in a type flag.
-- **Bit operations.** Slices (`a[7..4]`, direction-aware), concatenation
+- **Bit operations.** Slices (`a[7..4]`, direction-aware: `a[4..7]` is the
+  same bits in reversed order, where VHDL rejects a slice against the
+  direction of its prefix), concatenation
   (`{hi, lo}`, also as an assignment target), and bit-pattern `match`
   (`"01--"` with `-` don't-cares, or `x"A?"` at nibble granularity).
 - **Array literals.** `[a, b, c]` builds an array value one element at a time
@@ -900,7 +911,7 @@ the names, as rustc's lint registry does:
 | `possible_latch` | W-P002 | | `suspicious_reset` | W-P009 |
 | `unused_signal` | W-P003 | | `combinational_loop` | W-P010 |
 | `unused_param` | W-P004 | | `undriven_output` | W-P011 |
-| `unused_import` | W-P005 | | `unconnected_input` | W-P012 |
+| `unused_import` | W-P005 | | `unconnected_input` (retired) | W-P012 |
 | `unreachable_match_arm` | W-P006 | | `dead_assignment` | W-P014 |
 | `non_exhaustive_match` | W-P007 | | `unimplemented_attr` | W-P015 |
 | `suspicious_logic_compare` | W-P008 | | `incomplete_struct_literal` | W-P016 |
@@ -909,6 +920,9 @@ the names, as rustc's lint registry does:
 | `unwired_instance` | W-P021 | | `unused_variable` | W-P023 |
 
 `warnings` names all of them at once.
+
+`unconnected_input` (W-P012) is retired: an input that nothing connects is the
+error `E-P005`. The lint name is still accepted by `#[allow]` and `-A`.
 
 `unused_variable` reports a `let` of a function or process, a parameter, a name
 a pattern binds or a loop variable that nothing reads. A name that starts with
@@ -2026,9 +2040,15 @@ numeric_std's `to_integer` gives 0 too, and warns. `'L'` and `'H'` count as
 Between vectors a conversion is a **raw resize**, zero-extend or truncate, unless the
 target family declares `impl From<S> for T` for the source's type (below).
 Between `integer` and `real` it converts the *number*: `integer(r)`
-truncates toward zero and `real(n)` is exactly n. A vector from a `real`
+rounds to the nearest whole number, a half away from zero, as VHDL does
+(1.5 is 2, 2.5 is 3, -1.5 is -2), and `real(n)` is exactly n. `natural(r)`
+rounds and then checks: `natural(-0.4)` is 0, `natural(-0.5)` stops the test.
+A vector from a `real`
 converts the number too, in hardware and in simulation alike:
-`unsigned<8>(100.75)` is 100, through `integer` (#568). A real's IEEE-754
+`unsigned<8>(100.75)` is 101, through `integer` (#568). `time * real` gives
+the nearest femtosecond: `3fs * 0.5` is 2 fs, as VHDL's `t * r`. `trunc`,
+`floor`, `ceil` and `round` of `std::math` are there for the other roundings:
+`integer(trunc(r))` drops the fraction. A real's IEEE-754
 bit pattern is read explicitly with `core::intrinsics::to_bits(r)`, a
 `natural`, as rustc's `f64::to_bits`. An `integer` is also
 promoted to `real` implicitly, by value, where a `real` is expected
@@ -2643,7 +2663,9 @@ way the range runs, as in VHDL's `unsigned(0 to 7)`. For
 `x: unsigned<0..7> = 0x80`, `x[0] == '1'`, `x[0..7] == x`, and
 `x[0..3] = 0x5` writes the top nibble (`0x50`). Slices follow the
 written order too: `w[7..4]` extracts MSB-first (the natural bit order),
-while `w[4..7]` extracts the same bits with the order reversed. A range
+while `w[4..7]` extracts the same bits with the order reversed. VHDL rejects
+a slice against the direction of its prefix; Siox keeps it on purpose: a range
+follows the direction of its bounds. A range
 slices at every width: `w[3..3]` is a one-element vector, as `w(3 downto 3)`
 is in VHDL, and `w[3]` is the element. Code generic over a width `W` therefore
 reads `w[W - 1..0]` the same way when `W` is 1.
@@ -4055,15 +4077,23 @@ assert!(condition, "message");
 
 #### `after`, `await`, and background clocks
 
-Testbench assignments take an optional VHDL-style **`after`** delay. The
-self-toggle idiom is the canonical clock generator; any other right-hand side
-is a one-shot delayed write (the value is evaluated at schedule time, VHDL
-waveform semantics):
+Testbench assignments take an optional VHDL-style **`after`** delay: a
+delayed write (the value is evaluated at schedule time, VHDL waveform
+semantics). The self-toggle written outside a process is the canonical clock
+generator:
 
 ```siox
-clk = not clk after 5ns;    // free-running clock, 10ns period (VHDL style)
+clk = not clk after 5ns;    // outside a process: free-running clock, 10ns period
 rst = '0' after 12ns;       // one-shot: applied 12ns from now
 ```
+
+Outside a process the self-toggle is VHDL's concurrent
+`clk <= not clk after 5 ns;`, a process sensitive to `clk`: it runs at time
+zero and again each time `clk` changes, so the clock runs free. Inside a
+process the same statement is one delayed write like any other. A process
+runs its statements once, as a VHDL process ending in `wait;` does, so
+`process { clk = not clk after 5ns; }` toggles `clk` once, at 5 ns, and is no
+clock.
 
 `after` is **not a keyword** — like `not` and `await` it is a plain
 identifier recognized by position (between an assignment's value and `;`),
@@ -4071,8 +4101,9 @@ and stays usable as a name everywhere else. `after` is testbench-only in
 Phase 1; hardware impls reject it. (The old `clock()` sugar was removed —
 the after-form is the one generator.)
 
-The Process runtime recognizes the self-toggle as a free-running clock and
-queues one-shot writes with their exact-width value, packed X/Z companion
+The Process runtime recognizes the self-toggle outside a process as a
+free-running clock and queues one-shot writes, the self-toggle inside a
+process among them, with their exact-width value, packed X/Z companion
 plane and physical target offset captured at schedule time. Static and
 dynamically indexed/field targets use the same queue; later selector changes
 cannot retarget a pending write. One-shot writes use VHDL default-inertial waveform semantics: the pulse
@@ -4500,9 +4531,7 @@ impl CounterTest {
         .count = count,
     };
 
-    process {
-        clk = not clk after 5ns;   // background clock, 10ns period
-    }
+    clk = not clk after 5ns;       // background clock, 10ns period
 
     process {
         await 10ns;
@@ -4519,7 +4548,8 @@ impl CounterTest {
 ```
 
 Native tests may use several independently suspending foreground processes
-plus self-toggle clock processes. All selected processes become ready after
+plus clocks, each a self-toggle statement outside a process
+(`clk = not clk after 5ns;`). All selected processes become ready after
 ordered initialization, together with the hardware, in the first delta cycle
 of time zero. Each has its own continuation,
 and an `await` suspends only that process. Clocks become ready regardless of

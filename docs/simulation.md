@@ -73,11 +73,16 @@ The runtime has real **simulation time** (`time_fs`, femtoseconds internally;
 `ns`/`ps`/… on the surface), not just delta cycles. An **event wheel** holds the
 earliest pending event and advances to it:
 
-- **Background clocks.** `clk = not clk after 5ns;` registers a free-running
-  clock with a `5ns` half-period — the canonical clock generator. Every clock
-  process starts at time zero independently of source declaration order, and
-  multiple clocks interleave on the one wheel with real timestamps.
-- **Delayed assignments.** The Process runtime recognizes the canonical
+- **Background clocks.** `clk = not clk after 5ns;` written outside a process
+  registers a free-running clock with a `5ns` half-period — the canonical
+  clock generator. It is VHDL's concurrent `clk <= not clk after 5 ns;`, a
+  process sensitive to `clk`: the statement runs at time zero, wherever it is
+  declared, and again each time `clk` changes. Multiple clocks interleave on
+  the one wheel with real timestamps. Inside a process the same statement is
+  one delayed write: a process runs its statements once, as a VHDL process
+  ending in `wait;` does, so `process { clk = not clk after 5ns; }` toggles
+  `clk` once.
+- **Delayed assignments.** The Process runtime recognizes the concurrent
   self-toggle above as a free-running clock and executes one-shot writes to
   static targets with exact-width captured values. One-shot writes use VHDL's
   default inertial rule: the rejection limit is the assignment delay, a later
@@ -214,6 +219,11 @@ relational comparisons against a metavalue are false, and parallel drivers fold
 through the resolution table. VCD and FST render binary elements as `0`/`1`,
 high impedance as `z`, and unknown-like metavalues as `x`, from the same
 scheduler samples.
+
+A vector used as an index is the number `integer(v)` gives, so 0 when it holds
+a metavalue, as VHDL's `mem(to_integer(addr))`. `mem[addr]` and
+`mem[integer(addr)]` read and write the same word: with an `addr` of `"1X"`
+both name word 0. `'L'` and `'H'` count as `'0'` and `'1'`.
 
 The per-element logical tables are also elaborated from the ordinary std
 operator bodies and retained in `Design`, so neither IR nor a simulator
