@@ -1564,8 +1564,14 @@ The rules are:
   written after the declaration (`e.step = step;`); it is the same connection as
   one in the block and follows its source. In a test, assignments outside
   processes are concurrent too, unless another statement such as `await` also
-  stands there; then all of them run in order, once. A test does not resolve
-  several drivers of a name it declares: two such assignments are `E-P014`.
+  stands there; then all of them run in order, once. A test is a driver
+  as an entity is: each of its processes that assigns a name it declares, each
+  assignment outside a process and each instance output connected to the name
+  is a source. A type with `Resolve` folds them (`'0'` against `'1'` on a
+  `Logic` is `'X'`); on any other type two sources are `E-P014`. This holds
+  for a name that is one signal and assigned whole; a struct or an array of
+  signals, and a name written in part (an element, a field, a slice), are not
+  resolved in a test yet: the last write wins.
 - Any assignment may carry a label, concurrent or inside a process, including
   indexed, field, compound and `after`-delayed ones: `sum: y = a + b;`,
   `step: n = n + 1;`. Like a process label it is never required and never
@@ -1856,9 +1862,13 @@ Diagnostics and resolution:
   does not write holds, as in VHDL, element by element: with `if en == '1' {
   r[3..0] = d[3..0]; }` the low half keeps its value while `en` is `'0'`,
   whatever else drives the rest of `r`. After a write at a run-time index
-  (`r[i] = v`), elements written earlier hold when `i` moves on. An element
-  several processes write is released by each that does not write it. Bits of
-  a partly written vector that nothing drives read `'Z'` from the start.
+  (`r[i] = v`), elements written earlier hold when `i` moves on. A process
+  keeps driving what it last assigned, as a VHDL driver does: beside another
+  driver, `if en == '1' { bus = d; }` holds `d` after `en` falls, and a
+  tri-state driver says `else { bus = 'Z'; }` itself. Until its first
+  assignment a driver holds the signal's declared value (`'U'` for a `Logic`
+  without one), and bits of a partly written vector that nothing drives keep
+  the declared value too.
 - Multiple unrelated driver contexts fold through the signal type's
   `impl Resolve`; this is explicit type-defined behavior and is legal.
 - Multiple unrelated contexts on a type without `Resolve` are conflicting
@@ -2140,6 +2150,12 @@ part of a fixed or float type: a `ufixed<8, 4>` does not assign to a
 Directions define who may drive/read a field at an entity boundary.
 
 They are not normal runtime values.
+
+An `inout` port is a source of its net from the start, whether or not its
+entity ever assigns it, as in VHDL: it drives the port's start value, `'U'`
+for a `Logic`, until the entity assigns it, and the net starts from its
+drivers, not from the value the wire is declared with. A port that only
+listens is an `in`; a pad that is silent writes `'Z'`.
 
 A port is written like a struct field — `name: Type` — with the slot after
 the type holding the direction, and the whole list comma-separated so every
