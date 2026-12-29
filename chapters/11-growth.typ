@@ -522,25 +522,22 @@ touches the host (@fig-dispatch). Anything unknown counts as a conflict.
 proven independent reach the workers; everything else keeps its serial place.
 The merge and publication steps are the ones a single thread already
 performs.])[
-  #align(center, grid(
-    columns: 2,
-    align: center + horizon,
-    column-gutter: 28pt,
-    row-gutter: 5pt,
-    grid.cell(colspan: 2, step(colour: c-run)[the ready slices of this epoch, in process order]),
-    grid.cell(colspan: 2, arrow("down")),
-    grid.cell(colspan: 2, step(colour: c-ir)[compare effect summaries: reads, writes,\ schedules, host services]),
-    arrow("down-left", label: [proven independent]),
-    arrow("down-right", label: [dependent, unknown or host effects]),
-    step(colour: c-back)[run as one batch on the lanes;\ each slice buffers its own effects],
-    step(colour: c-run)[run alone on the coordinator,\ in its place in the order],
-    arrow("down-right"), arrow("down-left"),
-    grid.cell(colspan: 2, step(colour: c-run)[merge effects in order: epoch, process, effect number]),
-    grid.cell(colspan: 2, arrow("down")),
-    grid.cell(colspan: 2, step(colour: c-run)[publish writes and events, settle: as on one thread]),
-    grid.cell(colspan: 2, arrow("down")),
-    grid.cell(colspan: 2, step(colour: c-muted)[the next epoch, or advance time]),
-  ))
+  #chart(
+    stage((1, 0), colour: c-run)[Ready slices in process order],
+    edge("d", "-|>"),
+    stage((1, 1), colour: c-ir)[Compare reads, writes, schedules and host services],
+    edge((1, 1), (0, 2), "-|>"),
+    edge((1, 1), (2, 2), "-|>"),
+    stage((0, 2), colour: c-back)[*Proven independent* \ Run in parallel. Each slice \ buffers its own effects.],
+    stage((2, 2), colour: c-run)[*Conflict or host access* \ Run alone on the coordinator \ in process order.],
+    edge((0, 2), (1, 3), "-|>"),
+    edge((2, 2), (1, 3), "-|>"),
+    stage((1, 3), colour: c-run)[Merge by epoch, process and effect number],
+    edge("d", "-|>"),
+    stage((1, 4), colour: c-run)[Publish writes and events, then settle],
+    edge("d", "-|>"),
+    stage((1, 5))[Start the next epoch or advance time],
+  )
 ] <fig-dispatch>
 
 == Co-simulation and the simulator interfaces

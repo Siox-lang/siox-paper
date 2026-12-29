@@ -26,30 +26,28 @@ going after an error so a single run reports as much as it can.
 #diagram(caption: [One front end, two uses of Process IR. Native simulation
 works today. The proposed Phase 3 path uses CIRCT to write SystemVerilog
 for synthesis.])[
-  #flow(
-    step(colour: c-front)[parse],
-    step(colour: c-front)[expand],
-    step(colour: c-front)[attributes],
-    step(colour: c-front)[resolve],
-    step(colour: c-front)[type-check],
-    step(colour: c-front)[elaborate],
-  )
-  #arrow("down")
-  #step(colour: c-ir)[Lower the elaborated design to Process IR]
-  #grid(
-    columns: (1fr, 1fr), column-gutter: 12pt, align: center + horizon,
-    arrow("down-left"), arrow("down-right"),
-    step(width: 100%, colour: c-back)[*Native simulation · implemented*],
-    step(width: 100%, colour: c-ir)[*RTL export · proposed*],
-    arrow("down"), arrow("down"),
-    step(width: 100%, colour: c-back)[LLVM → native design object],
-    step(width: 100%, colour: c-ir)[Extract hardware → vendor-neutral siox RTL],
-    arrow("down"), arrow("down"),
-    step(width: 100%, colour: c-run)[Link the fixed simulation runtime],
-    step(width: 100%, colour: c-back)[CIRCT: HW, Comb and Seq → SystemVerilog],
-    arrow("down"), arrow("down"),
-    step(width: 100%, colour: c-back)[Run tests → results and VCD or FST waveforms],
-    step(width: 100%, colour: c-back)[Synthesis tool → target netlist],
+  #chart(
+    stage((1, 0), colour: c-front)[Parse, expand and bind attributes],
+    edge("d", "-|>"),
+    stage((1, 1), colour: c-front)[Resolve, type-check and elaborate],
+    edge("d", "-|>"),
+    stage((1, 2), colour: c-ir)[*Process IR*],
+    edge((1, 2), (0, 3), "-|>"),
+    edge((1, 2), (2, 3), "--|>"),
+    stage((0, 3), colour: c-back)[*Native simulation* \ Implemented],
+    edge("d", "-|>"),
+    stage((0, 4), colour: c-back)[LLVM \ Native design object],
+    edge("d", "-|>"),
+    stage((0, 5), colour: c-run)[Link the fixed runtime \ Test executable],
+    edge("d", "-|>"),
+    stage((0, 6), colour: c-back)[Test results \ VCD or FST waveforms],
+    stage((2, 3), colour: c-ir)[*RTL export* \ Phase 3 proposal],
+    edge("d", "--|>"),
+    stage((2, 4), colour: c-ir)[Extract hardware \ Vendor-neutral siox RTL],
+    edge("d", "--|>"),
+    stage((2, 5), colour: c-back)[CIRCT (HW, Comb, Seq) \ SystemVerilog],
+    edge("d", "--|>"),
+    stage((2, 6), colour: c-back)[Synthesis tool \ Target netlist],
   )
 ] <fig-pipeline>
 

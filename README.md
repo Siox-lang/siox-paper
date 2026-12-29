@@ -49,7 +49,13 @@ typst compile siox.typ          # writes siox.pdf
 typst watch siox.typ            # rebuilds on every save
 ```
 
-Any Typst 0.12 or later works; the document uses only Typst's bundled fonts.
+Use Typst 0.13 or later with its bundled fonts. The first build downloads
+[Fletcher 0.5.8](https://typst.app/universe/package/fletcher/) and its
+dependencies from Typst Universe. Later builds can use the local cache.
+
+Use `chart`, `stage` and Fletcher's `edge` from `style.typ` for flowcharts.
+The compiler pipeline uses solid arrows for implemented paths and dashed
+arrows for proposed ones. Timing diagrams retain their VCD sample positions.
 
 ## Syntax highlighting
 
