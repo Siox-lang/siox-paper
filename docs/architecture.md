@@ -301,7 +301,9 @@ on values which never reach the signal. The fixed runtime's Process entries
 retain their existing per-CFG capture behavior.
 
 Several selected foreground processes can suspend independently alongside
-background clocks. Each owns a resume block and local frame; the fixed runtime
+background clocks (the concurrent `clk = not clk after 5ns;`; the same
+statement inside a process is one delayed write). Each process owns a resume
+block and local frame; the fixed runtime
 dispatches ready entries in stable process-ID order on one host thread. The old
 frontend one-foreground limit has been removed. `concurrent_process_test.siox`
 in the sibling corpus verifies that the second-declared process resumes at
