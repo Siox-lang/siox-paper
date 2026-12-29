@@ -23,9 +23,9 @@ going after an error so a single run reports as much as it can.
   [codegen], [LLVM, then a native object or test executable linked with a fixed runtime.],
 )
 
-#diagram(caption: [The pipeline. The front end produces one checked instance
-tree; hardware and testbench processes alike become Process IR; the native
-code links with a runtime that is the same for every design.])[
+#diagram(caption: [One front end, two uses of Process IR. Native simulation
+works today. The proposed Phase 3 path uses CIRCT to write SystemVerilog
+for synthesis.])[
   #flow(
     step(colour: c-front)[parse],
     step(colour: c-front)[expand],
@@ -35,19 +35,28 @@ code links with a runtime that is the same for every design.])[
     step(colour: c-front)[elaborate],
   )
   #arrow("down")
-  #flow(
-    step(colour: c-ir)[lower to\ Process IR],
-    step(colour: c-back)[LLVM\ codegen],
-    step(colour: c-back)[design\ object],
-    step(colour: c-run)[link with the\ fixed runtime],
-    step(colour: c-back)[test executable:\ results, VCD, FST],
+  #step(colour: c-ir)[Lower the elaborated design to Process IR]
+  #grid(
+    columns: (1fr, 1fr), column-gutter: 12pt, align: center + horizon,
+    arrow("down-left"), arrow("down-right"),
+    step(width: 100%, colour: c-back)[*Native simulation · implemented*],
+    step(width: 100%, colour: c-ir)[*RTL export · proposed*],
+    arrow("down"), arrow("down"),
+    step(width: 100%, colour: c-back)[LLVM → native design object],
+    step(width: 100%, colour: c-ir)[Extract hardware → vendor-neutral siox RTL],
+    arrow("down"), arrow("down"),
+    step(width: 100%, colour: c-run)[Link the fixed simulation runtime],
+    step(width: 100%, colour: c-back)[CIRCT: HW, Comb and Seq → SystemVerilog],
+    arrow("down"), arrow("down"),
+    step(width: 100%, colour: c-back)[Run tests → results and VCD or FST waveforms],
+    step(width: 100%, colour: c-back)[Synthesis tool → target netlist],
   )
 ] <fig-pipeline>
 
 The digital IR keeps one distinction from VHDL's model at its centre: a
 *driver* (a wire: `target = expr` under a condition) and an *event block*
-(`on condition: next(target) = expr`) are different things, and `'event` and
-`'old` are first-class operations. Hardware processes and testbench processes
+(`on condition: next(target) = expr`) are different things, and `::event` and
+`::old` are first-class operations. Hardware processes and testbench processes
 both converge on one control-flow representation, validated before code
 generation, so there is one path from source to executable and one meaning.
 

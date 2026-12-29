@@ -23,7 +23,7 @@ synthesis layer yet (those are Phase 2 and 3 — see
 | [proposals/](https://github.com/Siox-lang/sioxc/tree/main/docs/proposals) | Designs that are **not** implemented yet. Once something lands, its record moves into the document it belongs to and the proposal goes away, so this folder only ever lists outstanding work. |
 | [Pipelined functions](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/pipelines.md) | Proposed `#[latched]` functions after Spade, with no new keywords: `#[latch]` marks each stage (a block or one statement), depth is checked in the body and at every call site, stages can be named and referenced, and `#[latch(enable = c)]` stalls. |
 | [Compiled libraries](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/compiled-libraries.md) | In progress: a library is checked and compiled once, and builds that use it read the result, as with `rustc`'s `.rmeta` and `.rlib`. The file format exists; no build uses it yet. |
-| [Vendor-neutral RTL interchange](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/rtl-interface.md) | **Phase 3.** Proposed synthesis-facing RTL IR that SystemVerilog, VHDL and other backends serialize, instead of compiling to another HDL. |
+| [Vendor-neutral RTL interchange](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/rtl-interface.md) | **Phase 3 proposal.** Extract hardware from Process IR and use CIRCT to export SystemVerilog from vendor-neutral siox RTL. |
 | [Parallel Process runtime](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/multiprocess.md) | Proposed bounded worker pool over existing CFG/LLVM entries, with effect isolation, deterministic merge and serial fallback. |
 | [project board](https://github.com/orgs/Siox-lang/projects/1) | The **outstanding-work list** — post-baseline capability growth by compiler area (it replaces `TODO.md`). |
 | [Phase 1 exit audit](phase1-audit.md) | Requirement-by-requirement pipeline/language/example/CLI evidence, regression fixes and verification identities. |
@@ -52,7 +52,7 @@ flowchart LR
     TYPE -->|test build| PLAN["testbench<br/>TestPlan"]
     PLAN -->|selected roots| ELAB
     ELAB --> DIGITAL["ir lowering<br/>signals + layouts + hardware CFGs"]
-    TYPE -->|typed process expressions| PROCESS_LOWER["ir::lower_processes<br/>source/test CFG lowering"]
+    TYPE -->|typed process expressions| PROCESS_LOWER["ir::lower_with<br/>source/test CFG lowering"]
     PLAN -->|descriptors + roots| PROCESS_LOWER
     DIGITAL -->|retained hardware CFGs + layouts| PROCESS_LOWER
     PROCESS_LOWER --> PROCESS["Design::process_ir<br/>canonical CFGs + values"]
@@ -75,6 +75,25 @@ canonical Process IR: LLVM emits the process entries and native tests link them
 to one fixed scheduler/CLI without generating design-specific C. VCD/FST,
 source-located diagnostics, and host services consume descriptors and metadata
 emitted in the design object.
+
+### Where CIRCT would fit (Phase 3 proposal)
+
+```mermaid
+flowchart TB
+    D["ir::Design with Process IR"] -->|native simulation today| LLVM["LLVM → native object"]
+    LLVM --> SIM["Link runtime → test executable"]
+    D -->|proposed hardware export| RTL["Check the hardware hierarchy and extract siox RTL"]
+    RTL --> C["CIRCT: HW, Comb and Seq"]
+    C --> SV["SystemVerilog"]
+    SV --> SYN["Vivado, Quartus or Yosys → netlist"]
+```
+
+The two paths share the checked design. CIRCT would receive explicit hardware,
+not the LLVM instructions that run a simulation. Native tests would not
+require CIRCT. See the [counter example](architecture.md#proposed-rtl-export)
+for how the same process would become a register.
+
+### How the compiler builds Process IR today
 
 Source hardware lowering builds canonical CFGs in `ir/lower/hardware.rs`
 before scheduler decomposition. Typed source/test expressions then enter the
