@@ -23,31 +23,38 @@ going after an error so a single run reports as much as it can.
   [codegen], [LLVM, then a native object or test executable linked with a fixed runtime.],
 )
 
-#diagram(caption: [The pipeline. The front end produces one checked instance
-tree; hardware and testbench processes alike become Process IR; the native
-code links with a runtime that is the same for every design.])[
-  #flow(
-    step(colour: c-front)[parse],
-    step(colour: c-front)[expand],
-    step(colour: c-front)[attributes],
-    step(colour: c-front)[resolve],
-    step(colour: c-front)[type-check],
-    step(colour: c-front)[elaborate],
-  )
-  #arrow("down")
-  #flow(
-    step(colour: c-ir)[lower to\ Process IR],
-    step(colour: c-back)[LLVM\ codegen],
-    step(colour: c-back)[design\ object],
-    step(colour: c-run)[link with the\ fixed runtime],
-    step(colour: c-back)[test executable:\ results, VCD, FST],
+#diagram(caption: [One front end, two uses of Process IR. Native simulation
+works today. The proposed Phase 3 path uses CIRCT to write SystemVerilog
+for synthesis.])[
+  #chart(
+    stage((1, 0), colour: c-front)[Parse, expand and bind attributes],
+    edge("d", "-|>"),
+    stage((1, 1), colour: c-front)[Resolve, type-check and elaborate],
+    edge("d", "-|>"),
+    stage((1, 2), colour: c-ir)[*Process IR*],
+    edge((1, 2), (0, 3), "-|>"),
+    edge((1, 2), (2, 3), "--|>"),
+    stage((0, 3), colour: c-back)[*Native simulation* \ Implemented],
+    edge("d", "-|>"),
+    stage((0, 4), colour: c-back)[LLVM \ Native design object],
+    edge("d", "-|>"),
+    stage((0, 5), colour: c-run)[Link the fixed runtime \ Test executable],
+    edge("d", "-|>"),
+    stage((0, 6), colour: c-back)[Test results \ VCD or FST waveforms],
+    stage((2, 3), colour: c-ir)[*RTL export* \ Phase 3 proposal],
+    edge("d", "--|>"),
+    stage((2, 4), colour: c-ir)[Extract hardware \ Vendor-neutral siox RTL],
+    edge("d", "--|>"),
+    stage((2, 5), colour: c-back)[CIRCT (HW, Comb, Seq) \ SystemVerilog],
+    edge("d", "--|>"),
+    stage((2, 6), colour: c-back)[Synthesis tool \ Target netlist],
   )
 ] <fig-pipeline>
 
 The digital IR keeps one distinction from VHDL's model at its centre: a
 *driver* (a wire: `target = expr` under a condition) and an *event block*
-(`on condition: next(target) = expr`) are different things, and `'event` and
-`'old` are first-class operations. Hardware processes and testbench processes
+(`on condition: next(target) = expr`) are different things, and `::event` and
+`::old` are first-class operations. Hardware processes and testbench processes
 both converge on one control-flow representation, validated before code
 generation, so there is one path from source to executable and one meaning.
 

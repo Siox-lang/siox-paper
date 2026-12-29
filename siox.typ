@@ -1,5 +1,5 @@
 // siox: what the language is for and what it will do.
-// Build: `typst compile siox.typ` (Typst 0.12 or later).
+// Build: `typst compile siox.typ` (Typst 0.13 or later).
 
 #import "style.typ": *
 #show: paper

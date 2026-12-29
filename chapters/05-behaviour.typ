@@ -205,18 +205,18 @@ event.
 
 #diagram(caption: [One delta cycle, repeated until a commit changes nothing;
 only then does time advance.])[
-  #grid(
-    columns: 3,
-    align: center + horizon,
-    column-gutter: 6pt,
-    row-gutter: 5pt,
-    step(colour: c-run)[settle the wires\ to a fixed point], arrow("right"),
-    step(colour: c-run)[run the clocked blocks\ whose trigger changed],
-    arrow("up", label: [yes: another delta]), [], arrow("down"),
-    step(colour: c-muted)[did the commit\ change anything?], arrow("left"),
-    step(colour: c-run)[commit all their\ writes together],
-    arrow("down", label: [no]), [], [],
-    step(colour: c-run)[advance time to\ the next event], [], [],
+  #chart(
+    gap: 25pt,
+    stage((0, 0), colour: c-run)[Settle the wires \ to a fixed point],
+    edge("r", "-|>"),
+    stage((1, 0), colour: c-run)[Run the clocked blocks \ whose trigger changed],
+    edge("d", "-|>"),
+    stage((1, 1), colour: c-run)[Commit all their \ writes together],
+    edge("l", "-|>"),
+    stage((0, 1), shape: fletcher.shapes.diamond)[Did anything \ change?],
+    edge("u", "-|>", [Yes: repeat]),
+    edge((0, 1), (0, 2), "-|>", [No]),
+    stage((0, 2), colour: c-run)[Advance time to the next event],
   )
 ] <fig-delta>
 

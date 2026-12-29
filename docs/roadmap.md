@@ -76,8 +76,9 @@ Planned concepts:
 - VHDL/Verilog/vendor-library metadata and linking;
 - schematic/netlist composition and graphical tooling;
 - constraints, clocks, pins, placement/layout attributes;
-- vendor-neutral synthesis-facing output plus adapters for Vivado, Quartus,
-  and other tools;
+- [vendor-neutral RTL](architecture.md#proposed-rtl-export) extracted from
+  Process IR, with CIRCT proposed as the first SystemVerilog exporter for
+  Vivado, Quartus and Yosys;
 - optional internal foreign-HDL compilation only if existing compiled formats
   cannot supply the required semantic model.
 

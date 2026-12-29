@@ -108,7 +108,7 @@ flowchart TB
         TY -->|test executable requested| TESTPLAN["testbench<br/>TestPlan"]
         TESTPLAN -->|exact canonical std test roots| EL
         EL -->|concrete hierarchy| DIGITAL["ir lowering<br/>signals + layouts + hardware CFGs"]
-        TESTPLAN -->|descriptors + roots| PROCESS_LOWER["ir::lower_processes<br/>typed source/test lowering"]
+        TESTPLAN -->|descriptors + roots| PROCESS_LOWER["ir::lower_with<br/>typed source/test lowering"]
         TY -->|typed expressions| PROCESS_LOWER
         DIGITAL -->|retained hardware CFGs + layouts| PROCESS_LOWER
         PROCESS_LOWER -->|fills source/hardware CFGs + descriptors| PROCESSIR["canonical ProcessIr<br/>procedural / combinational / event regions"]
@@ -162,7 +162,7 @@ tree requests do not continue through IR. Frontend-only requests stop before
 `siox::llvm` emits LLVM and compiles the `Design` ahead of time to native code.
 For a test build, `siox::testbench` resolves enabled uses of the canonical
 built-in `#[test]` directive once, elaborates exactly those roots, and binds
-them into a `TestPlan`. `ir::lower_processes` fills the canonical
+them into a `TestPlan`. `ir::lower_with` fills the canonical
 `Design::process_ir` with validated descriptors and CFGs directly from the
 typed/elaborated source context; the compiler has no separate adapter module or
 second software program. It runs for every lowered compiler output: source
@@ -203,7 +203,7 @@ is translated to per-design C. A native test build therefore needs Clang and
 zlib but neither GTKWave nor an installed libfst. A `default-features = false`
 editor build needs neither LLVM nor the native-output toolchain.
 
-## Unified process pipeline (Phase 1 endpoint)
+## Unified process pipeline
 
 `process { ... }` (optionally labelled `name: process { ... }`) supplies the
 common scheduling boundary that the earlier architecture lacked. Explicit
@@ -219,10 +219,14 @@ flowchart LR
     RESOLVED --> TYPED["types<br/>Typed"]
     TYPED --> HIERARCHY["elab<br/>Hierarchy + selected roots"]
     HIERARCHY --> PROCESSIR["ir<br/>Design + process CFGs"]
-    PROCESSIR --> VALIDATE["target validation<br/>simulation / elaboration"]
-    VALIDATE --> OPTIMIZE["process + value optimization"]
-    OPTIMIZE --> OUTPUT["output backend"]
-    OUTPUT --> ARTIFACT["object / test executable / RTL / dump"]
+    PROCESSIR -->|inspect| DUMP["Digital IR dump"]
+    PROCESSIR -->|simulate| LLVM["LLVM → native object"]
+    LLVM --> LINK["Link fixed runtime → test executable"]
+    PROCESSIR -->|proposed Phase 3| CHECK["Check selected hardware hierarchy"]
+    CHECK --> RTL["Extract registers, memories and logic<br/>vendor-neutral siox RTL"]
+    RTL --> CIRCT["CIRCT dialects: HW, Comb, Seq"]
+    CIRCT --> SV["Lower Seq and HW → export SystemVerilog"]
+    SV --> SYNTH["External synthesis → target netlist"]
 ```
 
 This is one semantic track even though frontend-only requests may stop early
@@ -231,12 +235,32 @@ subroutines within a caller; only a process creates an independently scheduled
 context. The current `Driver` and `EventBlock` forms become derived
 optimizations of Process IR rather than a separate hardware input path.
 
+### Proposed RTL export
+
+The [RTL proposal](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/rtl-interface.md#circt-backend)
+starts from `Design::process_ir`, not the LLVM output. The current IR dump
+shows processes, not synthesis-ready RTL. No RTL exporter is implemented.
+
+For an eight-bit counter with synchronous reset and enable:
+
+1. **Siox** recognises the rising edge and the priority of the assignments.
+   The next count is zero on reset, otherwise the eight-bit sum if enabled,
+   otherwise the previous count. The testbench clock generator stays in
+   simulation; the hardware has a clock input.
+2. **The exporter** describes the module and ports in HW, the increment and
+   feedback mux in Comb, and the register with its reset in Seq. CIRCT lowers
+   these operations to SystemVerilog. No simulator scheduler is involved.
+3. **The synthesis tool** maps the register and adder to the target device.
+   To check the translation, drive the native and exported designs with the
+   same inputs and compare settled counts after each rising edge. Include
+   reset with enable asserted, a disabled edge and wraparound from 255 to 0.
+
 ### Current Process IR ingress boundary
 
 The canonical `ProcessIr`, CFG, value, storage, descriptor, validation, and
 typed source lowering code all live under `src/ir/` and are owned by
-`ir::Design`. `Compiler::compile` invokes
-`src/ir/lower/source_processes.rs` directly after `ir::lower_in`; the former
+`ir::Design`. `Compiler::compile` calls `ir::lower_with`, which lowers the
+hardware and then calls `Procedures::lower_tests` for the optional test plan. The former
 public `test_ir` adapter module has been deleted. Typed expressions, control
 flow, storage, clocks, stimulus, and `TestPlan` descriptors therefore enter the
 canonical arena through its owning layer.
@@ -244,7 +268,7 @@ canonical arena through its owning layer.
 Hardware source lowering collects ordered guarded writes in a private
 `HardwareDraft` while specializing instances, resolving source contexts, and
 normalizing metavalue planes and std expressions. `hardware.rs` finishes that
-draft into canonical CFGs inside `ir::lower_in`; it never calls
+draft into canonical CFGs inside `lower_hardware`; it never calls
 `Design::processes()` or consumes a public scheduler product. Combinational
 source contexts retain all their targets in one CFG, including companion
 writes. Independent resolved targets receive independent synthetic contexts,
@@ -929,7 +953,7 @@ flowchart LR
     HIERARCHY --> DIGITAL["digital IR lowering"]
     PROCESSIR["canonical ProcessIr<br/>CFGs + values + region metadata"] --> DERIVED["derived Driver / EventBlock view"]
     DERIVED --> DESIGN["ir::Design<br/>signals + canonical / derived behavior"]
-    TESTPLAN --> PROCESS_LOWER["ir::lower_processes<br/>typed source/test CFGs"]
+    TESTPLAN --> PROCESS_LOWER["ir::lower_with<br/>typed source/test CFGs"]
     TYPED --> PROCESS_LOWER
     DIGITAL -->|retained hardware CFGs + layouts| PROCESS_LOWER
     PROCESS_LOWER -->|fills owned ProcessIr| PROCESSIR

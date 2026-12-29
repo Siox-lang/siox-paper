@@ -98,42 +98,22 @@
 #let c-run = rgb("#c05621")      // the runtime
 #let c-muted = luma(120)
 
-// One box of a flowchart.
-#let step(body, colour: c-muted, width: auto) = box(
-  width: width,
-  inset: (x: 7pt, y: 5pt),
-  radius: 3pt,
-  fill: colour.lighten(85%),
-  stroke: 0.6pt + colour,
-  align(center, text(size: 8.4pt, body)),
+// Fletcher lays out the nodes and routes edges to their borders.
+#import "@preview/fletcher:0.5.8" as fletcher: edge
+
+#let chart(gap: 13pt, ..items) = align(center, fletcher.diagram(
+  spacing: (24pt, gap),
+  node-inset: 5pt,
+  node-corner-radius: 3pt,
+  edge-stroke: 0.75pt + luma(70),
+  label-size: 8pt,
+  ..items,
+))
+
+#let stage(pos, body, colour: c-muted, ..opts) = fletcher.node(
+  pos, align(center, text(size: 9pt, body)),
+  fill: colour.lighten(85%), stroke: 0.7pt + colour, ..opts,
 )
-
-// An arrow between boxes, optionally labelled.
-#let arrow(dir, label: none) = {
-  let glyph = (
-    right: sym.arrow.r, left: sym.arrow.l, up: sym.arrow.t, down: sym.arrow.b,
-    down-right: sym.arrow.br, down-left: sym.arrow.bl,
-  ).at(dir)
-  let mark = text(size: 13pt, fill: luma(70), glyph)
-  if label == none { return align(center + horizon, mark) }
-  let note = text(size: 7.4pt, fill: luma(80), style: "italic", label)
-  align(center + horizon, if dir in ("right", "left") {
-    stack(dir: ttb, spacing: 1pt, note, mark)
-  } else {
-    stack(dir: ltr, spacing: 3pt, mark, note)
-  })
-}
-
-// Boxes joined left to right by arrows.
-#let flow(..steps) = {
-  let items = steps.pos()
-  grid(
-    columns: items.len() * 2 - 1,
-    align: center + horizon,
-    column-gutter: 3pt,
-    ..items.intersperse(arrow("right")),
-  )
-}
 
 // A timeline: one row per lane, `(label, blocks)`, each block
 // `(start, length, body, colour)` in slots of the axis. `marks` draws a

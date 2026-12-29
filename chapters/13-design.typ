@@ -38,7 +38,9 @@ against their declarations, and exported to each tool in its own format.
 #status("proposal")
 
 siox compiles to hardware before it compiles to another HDL (the compiler's
-`rtl-interface` proposal, summarized here). The design is
+`rtl-interface` proposal, summarised here). The proposed synthesis path
+branches from Process IR in @fig-pipeline, before LLVM generates simulation
+code. The selected hardware hierarchy is
 lowered into a vendor-neutral, synthesis-facing RTL representation that
 describes elaborated hardware directly:
 
@@ -58,17 +60,25 @@ describes elaborated hardware directly:
 By the time a design reaches this representation, nothing of the source
 language is left to interpret: traits are resolved, generics specialised,
 macros expanded, attributes looked up, and pipelines turned into explicit
-registers. A backend only serialises:
+registers. The first proposed exporter uses *CIRCT* to write SystemVerilog.
+Its HW dialect describes modules and instances, Comb describes arithmetic
+and multiplexers, and Seq describes registers. Vivado, Quartus or Yosys
+would then synthesise the generated SystemVerilog. A future VHDL exporter
+could start from the same siox RTL without going through CIRCT.
 
-- *SystemVerilog*, first, as a small, conservative subset that every tool
-  accepts: modules, `always_ff`, `assign`, instances. The output reads like
-  RTL assembly, not like hand-written code.
-- *VHDL*, from the same representation, describing equivalent hardware.
-- *CIRCT* and *Yosys*, where their own representations are a better fit.
+Consider an eight-bit counter. At each rising edge, reset takes priority:
+if asserted, the count becomes zero. Otherwise the counter increments if
+enabled and holds its value if disabled. In simulation the scheduler
+applies the signal update after the process runs. For synthesis, siox
+identifies one register with synchronous reset and a mux selecting either
+the sum or the previous count. CIRCT writes that circuit as SystemVerilog.
+It need not recognise a clock edge in simulator code or decide which input
+has priority. Neither the scheduler nor the testbench becomes hardware.
 
 A legalization step adapts the representation to each backend's subset; it
 changes form, never meaning, and a backend that cannot represent something
-faithfully says so rather than reinterpreting the design. `--emit rtl` shows
+faithfully says so rather than reinterpreting the design. The proposed
+`--emit rtl` would show
 the representation, answering the question every engineer asks of a
 high-level HDL: what hardware did it actually generate?
 
