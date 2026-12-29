@@ -43,9 +43,7 @@ gets a stimulus that resets it twice and a monitor that reports every edge:
 impl CounterTest {
     // clk, rst, count and dut as in the first example
 
-    clock: process {
-        clk = not clk after 5ns;            // runs each time clk changes
-    }
+    clk = not clk after 5ns;                // runs each time clk changes
 
     stimulus: process {
         await 10ns; rst = '0';              // release reset
@@ -64,8 +62,8 @@ impl CounterTest {
 ```
 
 @fig-interleave shows the run: the signals from its VCD, and beneath them
-when each process ran. Every process starts at 0. The clock process runs at
-each change of `clk`; the stimulus runs only when its `await 10ns` or
+when each process ran. Every process starts at 0. The clock statement, a process of
+its own as a concurrent assignment is in VHDL, runs at each change of `clk`; the stimulus runs only when its `await 10ns` or
 `await 30ns` expires; the monitor runs at each rising edge, and an `await` in
 a testbench resumes only after the edge's consequences have settled, so it
 prints the new count (0, 1, 2, 3, then 0 after the second reset).
