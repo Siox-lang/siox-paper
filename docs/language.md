@@ -2591,6 +2591,11 @@ pub trait Match<Pattern> {
 }
 ```
 
+A pattern of numbers (`0`, `1..7`, a constant) matches where `==`, `>=` and
+`<=` hold, so it does not take an `unsigned` or `signed` with an unknown
+element: only `_` does, as `when others` in VHDL. Where the numbers cover every
+value and there is no `_`, the last arm takes the rest.
+
 A bit pattern is only meaningful in `match` position — it is not a value:
 
 ```siox
