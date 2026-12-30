@@ -1997,6 +1997,11 @@ argument, a return value, a field, an element or a connection.
 costs nothing. A concatenation has the type of its parts. One of each in an
 operation (`u + s`, `u > s`) is allowed and wraps like other vector arithmetic.
 
+The same holds between any two vector types: `ufixed` and `sfixed`, fixed point
+and an integer vector, `float`, and a type declared with `#[vector]`. A
+conversion `T(x)` is written, or an `Assign` permits the store. Between formats
+it converts the number; otherwise it rereads the bits and costs nothing.
+
 A connection compares types as an assignment does, whichever way it is written:
 a port of another fixed-point format, or of a struct with other type arguments,
 is a mismatch. `Bit`, `Logic` and vectors of them connect to one another at a
