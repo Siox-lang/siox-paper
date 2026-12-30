@@ -2008,14 +2008,16 @@ costs nothing. A concatenation has the type of its parts. One of each in an
 operation (`u + s`, `u > s`) is allowed and wraps like other vector arithmetic.
 
 The same holds between any two vector types: `ufixed` and `sfixed`, fixed point
-and an integer vector, `float`, and a type declared with `#[vector]`. A
+and an integer vector, `float`, a type declared with `#[vector]`, and a plain
+array of bits (`[Logic; 8]`) and any of these. A
 conversion `T(x)` is written, or an `Assign` permits the store. Between formats
 it converts the number; otherwise it rereads the bits and costs nothing.
 
 A connection compares types as an assignment does, whichever way it is written:
 a port of another fixed-point format, or of a struct with other type arguments,
-is a mismatch. `Bit`, `Logic` and vectors of them connect to one another at a
-port, whole or in part (`.b = v[1]`). A `Bit` port then gets what `Bit(l)` gives:
+is a mismatch. `Bit`, `Logic` and plain arrays of them connect to one another at
+a port, whole or in part (`.b = v[1]`); a number vector takes
+`unsigned([Logic](b))`. A `Bit` port then gets what `Bit(l)` gives:
 `'1'` for `'1'` and `'H'`, and `'0'` for all else, an unset `Logic` too.
 
 std has these as `From` implementations (`std/logic.siox`). `Bit(l)` of a
@@ -2117,12 +2119,17 @@ b` dispatches on the operands' own types, so a mix is an error whose help
 writes the conversion out:
 
 ```siox
-let arr: [Logic; 8] = "00011000";
-let u: unsigned<8> = arr;          // Assign<[Logic]> for unsigned: 24
-let f: ufixed<8, 4> = arr;         // Assign<[Logic]> for ufixed: 1.5
-let back: [Logic; 8] = u;            // Assign<unsigned> for [Logic]
-let s: unsigned<8> = u + arr;      // error: write `unsigned<8>(arr)`
+struct Celsius { pub degrees: real }
+impl Assign<real> for Celsius {
+    static fn assign(value: real) -> Celsius { return Celsius { .degrees = value }; }
+}
+let r: real = 21.5;
+let c: Celsius = r;                // Assign<real> for Celsius
+let t: Celsius = c + r;            // error: `+` does not convert
 ```
+
+std uses `Assign` for the containers of `std::linalg` alone. Bits and numbers
+convert only where it is written.
 
 **Vector bounds go in angle brackets.** `unsigned` and `signed` are always
 vectors, so their bounds are written as a format's are (`ufixed<8, 4>`):
@@ -2133,13 +2140,25 @@ error (E-P042) with a fix to `unsigned<8>`. A one-bit `signed` (`signed<1>`) is 
 error: it would hold only its sign bit, which is a `Bit`.
 
 A nominal vector family and a plain array of the same elements (`unsigned<8>`,
-`[Logic; 8]`) are different types, joined only by an `Assign`. std declares one
-both ways between `[Logic]` and each family that is a newtype over it —
-`unsigned`, `signed`, `ufixed`, `sfixed`, `float` — as a copy by position, the
-leftmost element at `'high`, the target's parameters placing any binary point
-(VHDL's `to_slv`, `to_ufixed(slv, l, r)`, `to_float(slv, e, f)`). Conversions
-between families (`ufixed` and `unsigned`, two fixed formats) scale, round or
-saturate, so they stay an explicit `T(x)`.
+`[Logic; 8]`) are different types, and each conversion is written, as in VHDL:
+
+```siox
+let arr: [Logic; 8] = "00011000";
+let u: unsigned<8> = unsigned(arr);        // 24
+let f: ufixed<8, 4> = ufixed<8, 4>(arr);   // 1.5: the format places the point
+let a: [Logic; 8] = [Logic; 8](u);         // std_logic_vector(u), length checked
+let b: [Logic] = [Logic](u);               // as long as `u`
+let c: [Bit; 8] = [Bit](arr);              // to_bitvector(arr)
+```
+
+`[T; N](x)` and `[T](x)` call an `impl From<S> for [T]`, which a program may
+write too; an alias (`type Bus = [Logic; 8];`) converts by its name, `Bus(u)`.
+std has them from `unsigned`, `signed`, `ufixed`, `sfixed` and `float`, and
+between `[Bit]` and `[Logic]`. The elements keep their order, the leftmost first,
+whichever way either side counts, and metavalues are kept (a `Bit` has none). A
+literal needs no conversion: `"0Z01"` and `x"8F"` are the elements they spell,
+also in `{ arr, x"F" }` and `arr == x"18"`. Conversions between families
+(`ufixed` and `unsigned`, two fixed formats) scale, round or saturate.
 
 **Numbers promote in arithmetic.** In `a op b` for an arithmetic or
 comparison operator on two numbers of different types, both promote to the
