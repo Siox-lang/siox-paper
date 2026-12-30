@@ -18,8 +18,8 @@ siox is strict where hardware is strict.
   (`U X 0 1 Z W L H -`), and uninitialized and conflicting values propagate
   through vectors and arithmetic as the standard defines.
 - Every signal starts at a defined value: its type's default. A `Logic` starts
-  at `'U'`, so an undriven signal reads as uninitialized rather than as a
-  plausible `'0'`.
+  at `'U'`, and so does each element of an `unsigned` or `signed`, so an
+  undriven signal reads as uninitialized rather than as a plausible `'0'`.
 
 Behaviour is checked against an independent reference simulator (nvc for
 VHDL semantics), not against siox's own output.

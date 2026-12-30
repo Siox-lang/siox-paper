@@ -163,8 +163,10 @@ element provides, so a newtype over `unsigned[8]` keeps `+` and `==`.
 #status("done")
 
 A signal without an initializer starts at its type's default value, given by
-the `Default` trait: `'U'` for `Logic`, `'0'` for `Bit`, zero for numbers, the
-first variant for an enum, and each field's default for a struct. `T::default()`
+the `Default` trait: `'U'` for `Logic`, `'0'` for `Bit`, zero for `integer` and
+`real`, the first variant for an enum, and the default of each element or field
+for a vector, an array or a struct. An `unsigned` without a value is therefore
+all `'U'`, as in VHDL, and a register needs a start value or a reset. `T::default()`
 names it; a type that declares its own `default` (or an inherent `new`) runs
 that body. siox signals are always initialized; they may be undriven, and the
 compiler warns when they are.
