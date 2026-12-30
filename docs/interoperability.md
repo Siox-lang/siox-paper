@@ -205,8 +205,9 @@ SystemC `bool`/`sc_uint`, and Chisel.
    0)`); a ranged `integer<lo..hi>` that fits 32 bits may map to VHDL
    `integer range lo to hi`.
 6. **Initial values.** A siox signal starts at its type's default ([language §3.29](language.md)): `Bit`
-   `'0'`, scalar `Logic` `'U'`, an enum's first variant, and a numeric vector
-   `0`. VHDL agrees except for vectors (`unsigned` starts all `'U'`); Verilog
+   `'0'`, `Logic` `'U'`, an `unsigned` or `signed` all `'U'`, `integer` 0 and
+   an enum its first variant. VHDL agrees except for `integer`, which starts
+   at its lowest value; Verilog
    and 4-state SystemVerilog variables start `x`, 2-state ones `0`; SystemC
    `sc_logic` starts `'X'`. The values are a simulation power-on state. A
    co-simulated or exported design that must agree at time zero resets

@@ -33,7 +33,7 @@ precise reference.
   overrides the listed ones.
 - **An unconnected input acts as unset.** An input port that nothing connects
   reads the value a signal of its type starts with (0 for an `integer`, `'U'`
-  for a `Logic`), and the build says so with the warning `unconnected_input`
+  for a `Logic` and for each element of a vector of it), and the build says so with the warning `unconnected_input`
   (W-P012). VHDL allows an open input only for a port with a default
   expression; Siox has no port defaults. An output may stay unconnected.
 - **Instance arrays.** `let stage: [Sub; N];` declares and builds `N`
@@ -287,8 +287,8 @@ A `let` is in scope after it: in `let x: T = x + 1;` the initializer reads an
 outer `x`.
 
 ```siox
-let count: unsigned<8>;                    // signal
-let value: unsigned<8> = 0;                // signal with reset value
+let count: unsigned<8>;                    // signal, starts at all 'U'
+let value: unsigned<8> = 0;                // signal that starts at 0
 let dut: Counter<W = 8> = { clk, rst, count };      // instance
 let dut: Counter<W = 8>;               // instance, ports wired after
 ```
@@ -1874,7 +1874,7 @@ Diagnostics and resolution:
   driver, `if en == '1' { bus = d; }` holds `d` after `en` falls, and a
   tri-state driver says `else { bus = 'Z'; }` itself. Until its first
   assignment a driver holds the signal's declared value (`'U'` for a `Logic`
-  without one), and bits of a partly written vector that nothing drives keep
+  or a vector of it without one), and bits of a partly written vector that nothing drives keep
   the declared value too.
 - Multiple unrelated driver contexts fold through the signal type's
   `impl Resolve`; this is explicit type-defined behavior and is legal.
@@ -2178,7 +2178,7 @@ They are not normal runtime values.
 
 An `inout` port is a source of its net from the start, whether or not its
 entity ever assigns it, as in VHDL: it drives the port's start value, `'U'`
-for a `Logic`, until the entity assigns it, and the net starts from its
+for a `Logic` or a vector of it, until the entity assigns it, and the net starts from its
 drivers, not from the value the wire is declared with. A port that only
 listens is an `in`; a pad that is silent writes `'Z'`.
 
@@ -3230,8 +3230,7 @@ Semantics:
 - **Vectors wrap, but do not divide by zero.** `+ - *` on `unsigned` and `signed`
   are modular. `/` and `%` by zero on them, and `/` on `ufixed` and `sfixed`, stop
   the test like Rust's panic: std's `Div` and `Rem` check the divisor and call
-  `error!`. A signal starts at 0, so a divider that always runs gives its divisor
-  a value or guards it: `q = if b == 0 { 0 } else { a / b };`.
+  `error!`. A divisor that a design may hold at 0 is guarded: `q = if b == 0 { 0 } else { a / b };`.
 
 `std::numeric` provides the everyday names: `Byte`, `Short`, `Int`,
 `Long`, `Positive` (the unsigned 64-bit number is the kernel `natural`). (`Char` is *not* among them — characters
@@ -3399,7 +3398,8 @@ without an initializer takes its type's **default**, written `T::default()`:
 
 ```siox
 let p: Phase;          // == Phase::default(): the default Phase
-let n: unsigned<8>;        // == 0
+let n: unsigned<8>;    // every element 'U'
+let i: integer;        // == 0
 ```
 
 The initializer of a hardware signal is one constant of the declared type, as
@@ -3438,39 +3438,59 @@ is now an error (E-P001). The warning `renamed_default` (W-P020) is retired.
 let p: Phase;                        // implicit: the default Phase
 let p2: Phase = Phase();             // explicit: the same default, written out
 let p3: Phase = Phase::default();    // and the trait spelling of it
-let n: unsigned<8> = unsigned<8>();  // == 0
+let n: unsigned<8> = unsigned<8>();  // every element 'U'
 ```
 
 **The derived default is structural** (VHDL's `T'LEFT`), applied recursively:
 
 - an **enum** → its **first variant** (§3.8) — so an enum whose first variant
   carries a non-zero `= n` still defaults to a valid member, not a bare `0`;
-- a `Logic`/`Bit` **vector** (`unsigned`/`signed`) → every bit is `Logic`'s first
-  value `'0'` → the value `0`;
-- a **ranged number** (`integer<2..5>`) → zero, or the value nearest to it where
-  the range leaves zero out (2);
+- a **vector** → each element is its element type's default: an `unsigned`, a
+  `signed` or a newtype over one is a vector of `Logic`, so it starts at all
+  `'U'`; a vector of `Bit` starts at all `'0'`;
+- a **number** (`integer`, `natural`, `real`) → zero; a **ranged number**
+  (`integer<2..5>`) → zero, or the value nearest to it where the range leaves
+  zero out (2);
 - a **struct** → each field defaulted by its own type, and so is a field a struct
   literal leaves out (warned about, W-P016);
 - an **array** → each element defaulted.
 
-This is one rule, not two: "`0` for numerics" *falls out* of "first value for
-enums", because a numeric's bits are `Logic` whose first value is `'0'`. A type
-**overrides** the structural default with `impl Default for T { static fn default() -> T { … } }`
+**A register needs a start value or a reset.** A counter without either stays
+unknown, as in VHDL: arithmetic on a vector with an unknown element gives all
+`'X'`, and `==` with it is not true, so `n = n + 1` never leaves `'X'` and
+`await n == 3` never ends. Give the signal a value where it is declared, or
+assign one under a reset:
+
+```siox
+entity Count { clk: Bit in, q: unsigned<8> out }
+impl Count {
+    let n: unsigned<8> = 0;              // without `= 0`, `q` stays unknown
+    process { if clk.rising() { n = n + 1; } }
+    q = n;
+}
+```
+
+A port has no initializer, so an output that counts is driven from such a
+signal. A signal in a generate `for` cannot have an initializer yet
+(`E-P017`): reset it. A memory that nothing resets reads `'U'` where nothing
+has been written.
+
+A type **overrides** the structural default with `impl Default for T { static fn default() -> T { … } }`
 (the body must be a constant). The std library uses this for the IEEE 1076-2019
 defaults: `impl Default for Bit` → `'0'`, and `impl Default for Logic`/`ULogic` → `'U'`
-(uninitialized), so an undriven `Logic` signal powers on to `'U'` rather than a
-plausible `'0'`. Applies to hardware signals and testbench locals alike.
+(uninitialized), so an undriven `Logic` signal, alone or in a vector, powers on to `'U'`
+rather than a plausible `'0'`. Applies to hardware signals and testbench locals alike.
 
 **Uninitialized is not undriven.** The default is what a signal *starts* at;
 whether anything ever drives over it is separate. A signal with no driver simply
-keeps its `default()` value forever — deterministic, never an undefined `'X'` (an
-undriven signal is a *warning*, §3.15/diagnostics, not an error). `'X'`/`'Z'`
+keeps its `default()` value forever — deterministic, `'U'` for a `Logic` and never
+an `'X'` (an undriven signal is a *warning*, §3.15/diagnostics, not an error). `'X'`/`'Z'`
 arise only from genuine unknowns, never from the mere absence of a driver.
 
 A type-level default is a **simulation** power-on value, not a synthesizable
 reset — real hardware powers up indeterminate, and a defined reset value comes
 from reset logic (§3.15). `default()` gives waveforms and testbenches a clean,
-valid starting value; it does not substitute for a reset.
+known starting state; it does not substitute for a reset.
 
 ---
 
