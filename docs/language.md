@@ -1461,6 +1461,16 @@ first (distinguished from a struct literal by the absence of leading `.`):
 let byte: unsigned<8> = { hi_nibble, lo_nibble };  // hi occupies bits 7..4
 ```
 
+As a target, the list takes a value apart the same way, from its leftmost
+element on, whichever way it counts (VHDL's `(x, y) <= c`). The value is taken
+once, before any part is written:
+
+```siox
+{ hi_nibble, lo_nibble } = byte;
+{ x, y } = c;          // c: [Logic; 2] = "10": x is '1', y is '0'
+{ a, b } = { b, a };   // swaps
+```
+
 For structs:
 
 ```text
@@ -4247,6 +4257,13 @@ Values without a `Display` impl print in a built-in form, after Rust's
 - a vector of character-literal enums (`Bit`, `Logic`) as its symbols in
   declared order, `10XZ`, as VHDL's `to_string` writes it; `unsigned` and
   `signed` stay numbers.
+
+An `unsigned` or `signed` with an unknown element (`'U'`, `'X'`, `'Z'`, `'W'`,
+`'-'`) is no number, and `{}` prints its elements: `UUUU`, `1X0Z`. `'L'` and `'H'`
+count as 0 and 1. `{:b}` prints the elements, weak levels too, as VHDL's
+`to_string` does; `{:x}` and `{:o}` print the digits of `to_hstring` and
+`to_ostring`: `Z` where all bits of the digit are `'Z'`, `X` where another one is
+unknown. A `ufixed`, `sfixed` or `float` prints as its value, 0 for an unset one.
 
 A type prints its own way by implementing `core::fmt::Display` (in every
 prelude, with `Formatter` and `write!`):
