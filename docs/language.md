@@ -31,25 +31,21 @@ precise reference.
   (`let dut: Sub; dut.a = x; y = dut.y;`). A struct literal also supports
   **spread-update** — `{ ..base, .x = v }` takes every field from `base` and
   overrides the listed ones.
-- **Every input is connected.** An input port that nothing connects is the
-  error `E-P005`: VHDL refuses an input without a default, and Siox has no
-  port defaults. An input is connected by a connection in the instance block
-  (`.a = x`), by `u.a = a;` after the declaration, by a write from a process
-  of a test (`dut.a = 1;`), or by a write to part of the port
-  (`dut.data[i] = 42;`). An output may stay unconnected. For a constant
-  input, connect a signal that holds the constant. The one exception is a slot
-  of an instance array that nothing wires at all (below).
+- **An unconnected input acts as unset.** An input port that nothing connects
+  reads the value a signal of its type starts with (0 for an `integer`, `'U'`
+  for a `Logic`), and the build says so with the warning `unconnected_input`
+  (W-P012). VHDL allows an open input only for a port with a default
+  expression; Siox has no port defaults. An output may stay unconnected.
 - **Instance arrays.** `let stage: [Sub; N];` declares and builds `N`
   instances, `stage[0]` to `stage[N - 1]`. `stage[i] = Sub { .a = x }`, or
   name-less `stage[i] = { .a = x }` (the element type being known), is sugar
   that connects that slot's ports — an `in` port to its value, an `out` port to
   the signal it drives, an `inout` to its net — as do port writes
   (`stage[i].a = x; y = stage[i].y;`); `stage[i] = {}` connects nothing. A
-  slot nothing wires at all, in an array where another slot is wired by a
-  construction (`stage[i] = { .. }`), still exists and simulates on its
-  default inputs, which is a constant in the waveform, with the warning
-  `unwired_instance` (W-P021). Any other input left unconnected is the error
-  `E-P005`, as for a single instance. In a testbench, a `for`
+  slot nothing wires still exists and simulates on its default inputs, which
+  is a constant in the waveform: in an array wired element by element that is
+  the warning `unwired_instance` (W-P021), otherwise each unconnected input's
+  `unconnected_input` (W-P012). In a testbench, a `for`
   over constant bounds that touches an instance array is a generate loop like
   a design's.
 - **Generate constructs.** A `for i in a..b { .. }` loop unrolls over a static
@@ -911,7 +907,7 @@ the names, as rustc's lint registry does:
 | `possible_latch` | W-P002 | | `suspicious_reset` | W-P009 |
 | `unused_signal` | W-P003 | | `combinational_loop` | W-P010 |
 | `unused_param` | W-P004 | | `undriven_output` | W-P011 |
-| `unused_import` | W-P005 | | `unconnected_input` (retired) | W-P012 |
+| `unused_import` | W-P005 | | `unconnected_input` | W-P012 |
 | `unreachable_match_arm` | W-P006 | | `dead_assignment` | W-P014 |
 | `non_exhaustive_match` | W-P007 | | `unimplemented_attr` | W-P015 |
 | `suspicious_logic_compare` | W-P008 | | `incomplete_struct_literal` | W-P016 |
@@ -920,9 +916,6 @@ the names, as rustc's lint registry does:
 | `unwired_instance` | W-P021 | | `unused_variable` | W-P023 |
 
 `warnings` names all of them at once.
-
-`unconnected_input` (W-P012) is retired: an input that nothing connects is the
-error `E-P005`. The lint name is still accepted by `#[allow]` and `-A`.
 
 `unused_variable` reports a `let` of a function or process, a parameter, a name
 a pattern binds or a loop variable that nothing reads. A name that starts with
