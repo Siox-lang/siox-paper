@@ -2979,6 +2979,26 @@ it the same way. There is no binary `b"…"` prefix: a plain string is
 already a sequence of `std_ulogic` values (metavalues too — `"01X0"`), read as
 a Logic array by context (§3.17), so it covers the binary case directly.
 
+**A literal takes the type of the place it stands in**, as in VHDL. `"0101"` is
+the vector it is stored in, joined with, or written beside, on either side of an
+operator:
+
+```siox
+let v: [Logic; 8] = "10000001"; let u: unsigned<8> = x"81";
+v or "00001111"            // [Logic; 8]: 10001111
+"0001" < u                 // unsigned<4>, compared as numbers: true
+u + "0001"                 // 130
+integer(unsigned("0101"))  // unsigned<4>, as VHDL's unsigned'("0101"): 5
+match v { x"81" => .., _ => .. }
+```
+
+Its length is what it spells. Storing it, a pattern, a comparison with a plain
+array and the bitwise operators need the length of the other side; numbers are
+added and compared at any length. A character the element has no value for (`'X'`
+in a `[Bit; 4]`, `"01a1"`) is an error, and so is a literal where nothing gives a
+type: `let i: integer = "0101";`. Only a literal adapts: a `string` variable never
+becomes a vector.
+
 `_` is a digit separator in a prefixed literal, as it is in `0xAB_CD` and in a
 bit pattern: `x"AB_CD"` is `x"ABCD"`, same value and same width. It is *not* a
 separator in a plain string, where every character is a `std_ulogic` value (or
