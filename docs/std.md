@@ -48,9 +48,9 @@ is a documented shim, and the declaration here is canonical.
 | ------------- | -------------------------------- | -------- |
 | `core::prelude` | (implicit `std.standard`)        | always loaded, built in: `Bool`, `Boolean`, `Range`, indexing, `Resolve`, `Eq`, `Ord`, `Ordering`, `Default`, `From`, `precedence`, the built-in macros |
 | `core::primitive` | std.standard `boolean`            | `Bool` |
-| `core::ops`   | (operators are VHDL functions)     | `Add`, `Sub`, `Mul`, `Div`, `Rem`, `Shl`, `Shr`, `And`, `Or`, `Not`, `Neg`, `BinaryOperator`, `UnaryOperator`, `Prefix`, `Suffix`, `Index`, `IndexAssign`, `Range`, `Boolean`, `Resolve`, `LogicEncoding` |
+| `core::ops`   | (operators are VHDL functions)     | `Add`, `Sub`, `Mul`, `Div`, `Rem`, `Shl`, `Shr`, `And`, `Or`, `Not`, `Neg`, `BinaryOperator`, `UnaryOperator`, `Prefix`, `Suffix`, `Index`, `IndexAssign`, `Assign`, `Range`, `Boolean`, `Resolve`, `LogicEncoding` |
 | `core::cmp`   |                                    | `Eq`, `Ord` (the comparisons, returning `Bool`), `Ordering` |
-| `core::convert` |                                  | `From`, `Into`, `TryFrom`, `TryInto` |
+| `core::convert` |                                  | `From`, `TryFrom`, `TryInto` |
 | `core::option`, `core::result` |                   | `Option`, `Result` |
 | `core::default` |                                  | `Default` |
 | `core::macros` | `assert ... severity`             | `assert!`, `assert_eq!`, `assert_ne!`, `warn!`, `print!`, `eprint!`, `format!`, `write!`, `matches!`, `error!`, `unreachable!`, `todo!`, `Severity` |
@@ -176,8 +176,8 @@ skips an `'X'`, and `leading_zeros` stops at one. `checked_*` returns an
 ```siox
 pub trait Boolean { fn as_bool() -> Bool; }
 pub trait Default { static fn default() -> Self; }
-pub trait From { static fn from(value: Self) -> Self; }
-pub trait Into { fn into() -> Self; }    // `impl Into<T> for S`, implicit where stored
+pub trait Assign<Source> { static fn assign(value: Source) -> Self; }    // implicit where stored
+pub trait From<Source> { static fn from(v: Source) -> Self; }            // `T(x)`
 pub trait Resolve { fn resolve(rhs: Self) -> Self; }
 ```
 

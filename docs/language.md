@@ -1316,7 +1316,7 @@ module with an `Option` or `Result` of its own; those are written
 
 **`?` passes a `None` or `Err` up.** In a function returning an `Option` or a
 `Result`, `e?` is the value inside `e`, or returns `None` / `Err(error)` from
-the function at once. The error converts to the function's through an `Into`,
+the function at once. The error converts to the function's through an `Assign`,
 implicitly, as anything stored does. It works in hardware functions too: it
 is an early return.
 
@@ -2088,20 +2088,23 @@ argument's type — `Complex(10)`, or the resolved/unresolved crossing
 implicitly — only at a conversion expression or a numeric promotion. Kernel
 numeric conversions stay width-driven builtins.
 
-**`Into` converts implicitly where a value is stored.** `impl Into<T> for S`
+**`Assign` converts implicitly where a value is stored.** `impl Assign<S> for T`
 makes an `S` convert wherever it is stored as a `T`: a `let` initializer, an
-assignment, a call argument, a returned value, a struct-literal field. Its own
-`into` body is the
-conversion; it may call a `From` but needs none, and unlike Rust's `Into` it
-is not implied by one. An operator's operand is never converted, because `a +
+assignment, a call argument, a returned value, a struct-literal field. It is
+written on the type that takes the value, as `From` is, and its own `assign`
+body is the conversion; it may call a `From` but needs none, and a `From` does
+not imply it. So `T(x)` is `From` and `a = b` is `Assign`: a conversion that
+loses something stays one that is written. `Assign` gives a value and nothing
+else: when a signal changes, and who drives it, is the assignment's as ever.
+An operator's operand is never converted, because `a +
 b` dispatches on the operands' own types, so a mix is an error whose help
 writes the conversion out:
 
 ```siox
 let arr: [Logic; 8] = "00011000";
-let u: unsigned<8> = arr;          // Into<unsigned> for [Logic]: 24
-let f: ufixed<8, 4> = arr;         // Into<ufixed> for [Logic]: 1.5
-let back: [Logic; 8] = u;            // Into<[Logic]> for unsigned
+let u: unsigned<8> = arr;          // Assign<[Logic]> for unsigned: 24
+let f: ufixed<8, 4> = arr;         // Assign<[Logic]> for ufixed: 1.5
+let back: [Logic; 8] = u;            // Assign<unsigned> for [Logic]
 let s: unsigned<8> = u + arr;      // error: write `unsigned<8>(arr)`
 ```
 
@@ -2114,7 +2117,7 @@ error (E-P042) with a fix to `unsigned<8>`. A one-bit `signed` (`signed<1>`) is 
 error: it would hold only its sign bit, which is a `Bit`.
 
 A nominal vector family and a plain array of the same elements (`unsigned<8>`,
-`[Logic; 8]`) are different types, joined only by an `Into`. std declares one
+`[Logic; 8]`) are different types, joined only by an `Assign`. std declares one
 both ways between `[Logic]` and each family that is a newtype over it —
 `unsigned`, `signed`, `ufixed`, `sfixed`, `float` — as a copy by position, the
 leftmost element at `'high`, the target's parameters placing any binary point

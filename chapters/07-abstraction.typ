@@ -118,7 +118,7 @@ is a trait implementation in source: `impl Suffix<"ns", integer> for time`
 builds a `time` from the number. Bit-string prefixes work the same way through
 `Prefix`. A library can add its own units and literal forms.
 
-== Conversions: `From`, `Into` and `Default`
+== Conversions: `From`, `Assign` and `Default`
 #status("done")
 
 Three traits, three jobs:
@@ -128,19 +128,18 @@ Three traits, three jobs:
   table.header([*Trait*], [*Written*], [*Converts*]),
   table.hline(stroke: 0.5pt),
   [`From<S> for T`], [`T(x)`], [explicitly, at a conversion: `Complex(10)`, `Logic(u)`, `ufixed<8, 4>(x)`],
-  [`Into<T> for S`], [nothing], [implicitly, where an `S` is stored as a `T`: a `let`, an assignment, an argument, a returned value, a struct-literal field],
+  [`Assign<S> for T`], [`t = s`], [implicitly, where an `S` is stored as a `T`: a `let`, an assignment, an argument, a returned value, a struct-literal field],
   [`Default for T`], [`T::default()`], [nothing; it is the value a signal starts at],
 )
 
 A nominal vector family and a plain array of the same elements are different
-types, joined only by `Into`. The standard library declares one both ways
+types, joined only by `Assign`. The standard library declares one both ways
 between `Logic[]` and each family that is a newtype over it (`unsigned`,
 `signed`, `ufixed`, `sfixed`, `float`), as a copy by position, so a logic
 vector read from a port stores straight into an `unsigned[8]` or a
 `ufixed<8, 4>`. Conversions that scale, round or saturate (between two fixed
-formats, from `ufixed` to `unsigned`) stay an explicit `T(x)`. An `Into` is
-declared by itself and needs no `From`; unlike Rust's, a `From` never implies
-one, so every implicit conversion is one a library chose to allow. A composite
+formats, from `ufixed` to `unsigned`) stay an explicit `T(x)`. An `Assign` is
+declared by itself and needs no `From`, and a `From` never implies one, so every implicit conversion is one a library chose to allow. A composite
 value converts to a vector or a number only through a `From` declared for it.
 
 Types that are not built-in arrays can still be indexed by implementing
