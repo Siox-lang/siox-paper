@@ -2015,7 +2015,8 @@ it converts the number; otherwise it rereads the bits and costs nothing.
 A connection compares types as an assignment does, whichever way it is written:
 a port of another fixed-point format, or of a struct with other type arguments,
 is a mismatch. `Bit`, `Logic` and vectors of them connect to one another at a
-port.
+port, whole or in part (`.b = v[1]`). A `Bit` port then gets what `Bit(l)` gives:
+`'1'` for `'1'` and `'H'`, and `'0'` for all else, an unset `Logic` too.
 
 std has these as `From` implementations (`std/logic.siox`). `Bit(l)` of a
 `Logic` or a `ULogic` is std_logic_1164's `to_bit`: `'1'` for `'1'` and the
