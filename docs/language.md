@@ -2658,6 +2658,18 @@ is not an array: it goes in angle brackets, `unsigned<8>`, as it does for a
 user vector family `struct Word([Logic]);` (`Word<8>`); `[unsigned; 4]` is
 an error.
 
+**Repeating a value.** `[value; count]` is an array of one value, written as its
+type is: `let a: [integer; 4] = [7; 4];`, and `[0xAB; 2..5]` with the labels 2 to
+5. It is VHDL's `(others => value)`. The count is a constant of at least 1. The
+value is evaluated once and copied. A single bit also fills a vector:
+`let v: unsigned<8> = ['1'; 8];`. A wider value does not join into one:
+`[byte; 4]` is an array of four bytes. For rows, repeat the row: `[[0; 4]; 2]`.
+
+**Joining.** `{ a, b }` concatenates, the leftmost part the most significant. An
+array of single bits joins as its elements, the leftmost first. Into an array of
+another type whole elements join, and arrays of them:
+`let c: [T; 3] = { a, x };`.
+
 Phase 1 should support:
 
 ```siox
