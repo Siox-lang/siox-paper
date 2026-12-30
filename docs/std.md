@@ -357,7 +357,9 @@ test executable as `--arg name=value`. `--arg name` gives `""`, one not given is
 Native testbenches provide deterministic `rand()`, `uniform()`, `seed(value)`,
 and inclusive `randint(left, right)`. `randint` accepts ascending or descending
 bounds. Its full unsigned 64-bit domain is valid and consumes exactly one raw
-draw, without forming a wrapping zero modulo.
+draw, without forming a wrapping zero modulo. Every test starts with the same
+seed, so it draws the same numbers alone and after other tests; `seed` counts
+for the test that calls it.
 
 ## `std::text`
 
