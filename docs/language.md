@@ -2004,7 +2004,8 @@ This is especially important for `Logic` to `Bit` because unknown/high-impedance
 other without a written conversion, in an assignment, an initial value, an
 argument, a return value, a field, an element or a connection.
 `let s: signed<8> = u;` is a type mismatch; `signed<8>(u)` rereads the bits and
-costs nothing. A concatenation has the type of its parts. One of each in an
+costs nothing. A concatenation has the type of its parts: with a `v: [Logic; 2]`,
+`{ '1', v }` is a `[Logic; 3]`, and `{ '1', unsigned(v) }` fills an `unsigned<3>`. One of each in an
 operation (`u + s`, `u > s`) is allowed and wraps like other vector arithmetic.
 
 The same holds between any two vector types: `ufixed` and `sfixed`, fixed point
