@@ -12,7 +12,7 @@ hardware description language is for and what it will do. Read it as
 - **Part III · Where siox is going** — every proposal and where it stands
   (pipelined functions, macros, `core`/`std`, the standard library, entity
   methods, implicit receivers and `static`, scoped blocks, payload enums,
-  binary and unary operators, the last `Into` site, the compiler foundations,
+  binary and unary operators, the last `Assign` site, the compiler foundations,
   parallel simulation, co-simulation over VPI/VHPI), Phase 2 analogue and mixed
   signal, Phase 3 design and synthesis, and the tools around the compiler.
 - **Appendix** — keywords, system attributes, directives, lints, glossary.

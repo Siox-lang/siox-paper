@@ -147,7 +147,7 @@ written this?*
   [`core`], [What only the compiler can provide, reached through the language:
     the kernel types (`integer`, `real`, `Char`, `Bool`, `string`, `Range`);
     the hook traits the compiler calls (`Add`, `Rem` and the other operators, `CustomOperator`, `Eq`, `Ord`, `Match`,
-    `Prefix`, `Suffix`, `Index`, `Boolean`, `Resolve`, `Default`, `From`, `Into`, `Display`, `LogicEncoding`);
+    `Prefix`, `Suffix`, `Index`, `Boolean`, `Resolve`, `Default`, `From`, `Assign`, `Display`, `LogicEncoding`);
     the intrinsics behind `real` math;
     the macros, including a new fatal `error!`; and the
     simulator services (`await`, `stop`, `finish`, files, randomness).
@@ -160,7 +160,7 @@ written this?*
 
 Implemented: `core` is compiled into `sioxc` and laid out like rustc's:
 `core::primitive` (`Bool`, `string`, and `integer`'s methods), `core::ops`,
-`core::cmp` (`Eq`, `Ord`, `Ordering`, `Match`), `core::convert` (`From`, `Into`),
+`core::cmp` (`Eq`, `Ord`, `Ordering`, `Match`), `core::convert` (`From`),
 `core::default` (`Default`), `core::fmt` (`Display`) and `core::macros`; `std` re-exports each module under the same name. The
 directives are not declared at all: like rustc's, they are built into the
 compiler. Each `core` declaration tells the compiler its role with a lang
@@ -429,7 +429,7 @@ fails with a migration message instead of being reinterpreted.
 == The last implicit conversion site
 #status("partial")
 
-`Into` converts at a `let`, an assignment, an argument, a returned value and a
+`Assign` converts at a `let`, an assignment, an argument, a returned value and a
 struct-literal field. A port connection is the remaining site: connecting an
 `unsigned[8]` signal to a `Logic[8]` port should convert as storing it does.
 It waits for the checker to type a connection against its port, which is in
