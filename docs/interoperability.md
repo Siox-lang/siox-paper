@@ -309,10 +309,9 @@ The integrations, cheapest first:
    must preserve. It is the largest piece, and the one that lets any siox
    design run in nvc and turns today's hand-checked nvc comparisons (the
    logic tables, the X/Z corpus tests) into an automatic differential test.
-4. **VHPI in the siox runtime.** cocotb drives nvc through VHPI; a siox
-   runtime that implements the same subset gets cocotb unchanged.
-   `vhpi-model.c` documents the subset that cocotb needs. The same through VPI
-   is there: [Driving a design with cocotb](#driving-a-design-with-cocotb).
+4. **VHPI in the siox runtime.** Written: a simulator of a Siox entity loads
+   the library with which cocotb drives nvc, unchanged. See
+   [Driving a design with cocotb](#driving-a-design-with-cocotb).
 
 nvc can also call C from VHDL (`VHPIDIRECT`, GHDL's convention: integer, enum
 and real scalars and arrays, no signal parameters). siox functions could be
@@ -323,10 +322,11 @@ called that way once siox can export a C symbol, which it cannot today
 
 `sioxc counter.siox --emit sim --top Counter -o counter.sim` builds a
 simulator of one entity, without a `#[test]`. A tool drives it through VPI, the
-C interface of Verilog simulators:
+C interface of Verilog simulators, or VHPI, that of VHDL simulators:
 
 ```sh
 ./counter.sim --vpi LIB [-o waves.fst] [--stop-delta N] [+NAME[=VALUE]]
+./counter.sim --vhpi LIB ...
 ```
 
 The run lasts until the tool ends it or waits for nothing more. It exits with
@@ -345,7 +345,9 @@ runner.build(sources=["counter.siox"], hdl_toplevel="Counter")
 runner.test(hdl_toplevel="Counter", test_module="test_counter", waves=True)
 ```
 
-The tests are ordinary cocotb tests. A tool sees the design so:
+The tests are ordinary cocotb tests. With `hdl_toplevel_lang="vhdl"` in
+`runner.test` they go [through VHPI](#as-a-design-of-vhdl). Through VPI a tool
+sees the design so:
 
 | Siox | VPI | cocotb |
 |---|---|---|
@@ -374,6 +376,36 @@ not forced; a `Force` on it ends the run too.
 
 A block that has a port with a view, or parameters, cannot be the top; put it in
 an entity that instantiates it.
+
+#### As a design of VHDL
+
+```python
+runner.test(hdl_toplevel="Counter", hdl_toplevel_lang="vhdl", test_module="test_counter")
+```
+
+Through VHPI the tool sees what it sees in the same design in VHDL:
+
+| Siox | VHPI | cocotb |
+|---|---|---|
+| instance | component instance | `HierarchyObject` |
+| struct, tuple | record | `HierarchyObject` |
+| `Logic`, `Bit` | `std_logic`, `bit` | `LogicObject` |
+| `Bool` | `boolean` | `IntegerObject` |
+| `[Logic; N]`, `unsigned<N>`, `signed<N>` | a vector, with the range as declared | `LogicArrayObject` |
+| `integer`, `integer<A..B>` | `integer` | `IntegerObject` |
+| enum | enumeration, by its position | `EnumObject` |
+| `real` | `real` | `RealObject` |
+| another array | array | `ArrayObject` |
+
+- `Logic` has all nine values.
+- The delta cycles are those of VHDL, and callbacks come in the order of nvc. A
+  write is what a process would assign: the design and the test see it from the
+  next delta cycle on.
+- Names keep their case, so `d` and `D` are two signals, as in Siox.
+- `integer` has 64 bits in Siox and 32 in VHPI. A C tool can ask for all 64
+  (`vhpiLongIntVal`); cocotb reads only what fits in 32.
+- A write out of range, and a `Force` on what a connection computes, end the run
+  as failed, as through VPI. nvc writes a value out of range.
 
 ## File I/O
 
