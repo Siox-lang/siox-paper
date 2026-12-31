@@ -311,12 +311,68 @@ The integrations, cheapest first:
    logic tables, the X/Z corpus tests) into an automatic differential test.
 4. **VHPI in the siox runtime.** cocotb drives nvc through VHPI; a siox
    runtime that implements the same subset gets cocotb unchanged.
-   `vhpi-model.c` documents the subset that cocotb needs.
+   `vhpi-model.c` documents the subset that cocotb needs. The same through VPI
+   is there: [Driving a design with cocotb](#driving-a-design-with-cocotb).
 
 nvc can also call C from VHDL (`VHPIDIRECT`, GHDL's convention: integer, enum
 and real scalars and arrays, no signal parameters). siox functions could be
 called that way once siox can export a C symbol, which it cannot today
 (`extern "C"` only imports); there is no plan for it.
+
+### Driving a design with cocotb
+
+`sioxc counter.siox --emit sim --top Counter -o counter.sim` builds a
+simulator of one entity, without a `#[test]`. A tool drives it through VPI, the
+C interface of Verilog simulators:
+
+```sh
+./counter.sim --vpi LIB [-o waves.fst] [--stop-delta N] [+NAME[=VALUE]]
+```
+
+The run lasts until the tool ends it or waits for nothing more. It exits with
+0, with 1 when the design failed (an `assert!`, a value out of its range), and
+with 2 when it could not start.
+
+For cocotb 2, `scripts/cocotb_siox.py` in the compiler's repository has a
+runner. It takes the compiler from `SIOXC` or from `PATH`, and the standard
+library from `SIOX_STD` if that is set:
+
+```python
+from cocotb_siox import Siox
+
+runner = Siox()
+runner.build(sources=["counter.siox"], hdl_toplevel="Counter")
+runner.test(hdl_toplevel="Counter", test_module="test_counter", waves=True)
+```
+
+The tests are ordinary cocotb tests. A tool sees the design so:
+
+| Siox | VPI | cocotb |
+|---|---|---|
+| instance, struct, tuple | module, generate scope | `HierarchyObject` |
+| array of structs | scopes `name[0]`, `name[1]` | `HierarchyArrayObject` |
+| `Logic`, `Bit`, `Bool` | `reg` | `LogicObject` |
+| `[Logic; N]`, `unsigned<N>`, `signed<N>` | `reg [N-1:0]`, with the range as declared | `PackedObject` |
+| `integer` | `reg signed [63:0]` | `PackedObject` |
+| `integer<A..B>` that fits in 32 bits | `integer` | `IntegerObject` |
+| enum | enumeration, by its number | `EnumObject` |
+| `real` | `real` | `RealObject` |
+| another array | array | `ArrayObject` |
+
+`Logic` follows rule 1: `U`, `X`, `W` and `-` are read as `x`, `L` as `0` and
+`H` as `1`. A write has the four values of Verilog; `x` and `z` are `0` for a
+type that has neither. A write outside the range of its type changes nothing,
+and is an error the tool can ask for. cocotb does not ask.
+
+The order within a time step is that of Icarus Verilog. `RisingEdge` returns
+before the registers of that edge have changed, `ReadWrite` when the present time has
+settled, and `ReadOnly` when nothing can change any more. After a `Release` a
+register has what the design last assigned to it, as in VHDL; in Verilog a `reg`
+keeps the forced value. A signal that a connection computes can be written, but
+not forced.
+
+A block that has a port with a view, or parameters, cannot be the top; put it in
+an entity that instantiates it.
 
 ## File I/O
 
