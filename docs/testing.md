@@ -37,8 +37,8 @@ with ordinary sequential assignment. The fixed native scheduler runs several
 independently suspending foreground processes and background clocks. Each
 process yields at `await`; its own continuation resumes
 when ready. They run as the processes of a VHDL testbench do: they start
-with the hardware at time zero, a variable the design or a second process
-sees is a signal whose writes take effect a delta cycle later, and the design
+with the hardware at time zero, a `let` outside the processes is a
+signal whose writes take effect a delta cycle later, and the design
 is read after a wait (see "A test is a VHDL testbench" in
 [simulation.md](simulation.md)). These processes cooperate on one host thread, not OS threads.
 Test processes receive stable process/block/local and
