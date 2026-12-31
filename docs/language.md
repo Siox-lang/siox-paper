@@ -2745,6 +2745,30 @@ slices at every width: `w[3..3]` is a one-element vector, as `w(3 downto 3)`
 is in VHDL, and `w[3]` is the element. Code generic over a width `W` therefore
 reads `w[W - 1..0]` the same way when `W` is 1.
 
+**Labels of a slice.** A slice keeps the labels of what it is taken from, as in
+VHDL. The range changes only where a new one is declared:
+
+```siox
+let v: [integer; 0..4] = [10, 11, 12, 13, 14];
+v[1..3][1]          // v[1], which is 11
+v[1..3][0]          // error: 0 is outside 1..3
+v[0..4][1..3][2]    // v[2]
+v[1..3]::left       // 1
+
+let s: [integer; 0..2] = v[1..3];   // s[0] is 11: `s` has a range of its own
+let t: [integer] = v[1..3];         // t[1] is 11: `t` has that of the slice
+```
+
+This holds for reads and writes, arrays and vectors, and either direction. An
+index that is not constant fails the test when it is outside the slice. A slice
+of an array with bounds known only at run time can be read, not written: write
+the element of the array itself.
+
+A parameter is a place like any other: `x: [integer; 0..2]` takes its elements
+by position and counts from 0, while `x: [integer]` or `x: unsigned` has the
+labels of its argument, so `x[x::left]` is its first element. A `Vec` and a
+`String` have labels of their own and count from 0, whatever is stored in them.
+
 A runtime scalar index is supported for packed vectors in hardware and native
 testbench code. Reads select one element and writes are read-modify-writes that
 preserve every other bit. A constant index outside the declared labels is a
@@ -2762,22 +2786,19 @@ storage bit 7; the vector is still eight bits wide. This mapping applies to
 constant and runtime indices and slices.
 
 Ranges are inclusive, including partial ranges. A partial range follows the
-indexed object left to right and keeps its order: an omitted bound comes from
-the object's `'left` or `'right`, and the slice keeps the object's own order,
-so `v[..]` is `v`. A packed vector keeps its significance — on one declared
-ascending (a width: `unsigned<8>` is `0..7`) the slice runs high to low — and
-an unpacked array keeps its element order:
+indexed object from its left to its right: an omitted bound is the declared
+left or right, not the low or high one, so `v[..]` is `v`. That is so for a
+packed vector and for an array, whichever way its range runs:
 
 ```siox
-let down: unsigned<7..0>;
-down[..4]   // down::left..4  = 7..4
-down[3..]   // 3..down::right = 3..0
+let down: unsigned<8>;       // 7..0, as unsigned<7..0>
+down[..4]   // down::left..4  = 7..4, the high nibble
+down[3..]   // 3..down::right = 3..0, the low nibble
 down[..]    // down::left..down::right = 7..0, which is `down`
 
-let v: unsigned<8>;      // 0..7
-v[..4]      // bits 4 down to 0: the low five bits, in order
-v[4..]      // bits 7 down to 4: the high nibble, in order
-v[..]       // v
+let up: unsigned<0..7>;
+up[..4]     // 0..4
+up[4..]     // 4..7
 
 let arr: [unsigned<8>; 10..13];
 arr[..12]   // elements 10, 11, 12, in order
