@@ -2235,6 +2235,12 @@ for a `Logic` or a vector of it, until the entity assigns it, and the net starts
 drivers, not from the value the wire is declared with. A port that only
 listens is an `in`; a pad that is silent writes `'Z'`.
 
+An `inout` port may be connected to a part of a signal, an element or a
+slice: it is a source of that part and reads what the part resolves to. The
+net may be one that a test declares. A process of the test then drives it by
+assigning the whole name; writing only a part of it there is an error
+(`E-P008`), because a part has no driver of its own in a test yet.
+
 A port is written like a struct field — `name: Type` — with the slot after
 the type holding the direction, and the whole list comma-separated so every
 brace-delimited declaration in the language reads the same way. That slot
