@@ -19,6 +19,7 @@ synthesis layer yet (those are Phase 2 and 3 — see
 | [testing.md](testing.md) | **Testing** — compiling `#[test]` testbenches with `sioxc --test`, running the resulting executable, assertions, and compiler tests. |
 | [std.md](std.md) | The **standard library reference** — every `std::` module, its VHDL analogue, and what is intrinsic vs. library source. |
 | [interoperability.md](interoperability.md) | **Interop and embedding** — the public compiler API, `extern "C"` functions, file I/O, and the `siox-lsp` editor server. |
+| [co-simulation.md](co-simulation.md) | **Inside co-simulation** — how a Siox block runs in a VHDL or Verilog simulator, how VPI, VHPI and cocotb see a design, and where that differs from nvc and Icarus. |
 | [roadmap.md](roadmap.md) | The three-phase plan. Phases 2 (analogue) and 3 (schematic) are out of scope for current work; useful for knowing what *not* to build. |
 | [proposals/](https://github.com/Siox-lang/sioxc/tree/main/docs/proposals) | Designs that are **not** implemented yet. Once something lands, its record moves into the document it belongs to and the proposal goes away, so this folder only ever lists outstanding work. |
 | [Pipelined functions](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/pipelines.md) | Proposed `#[latched]` functions after Spade, with no new keywords: `#[latch]` marks each stage (a block or one statement), depth is checked in the body and at every call site, stages can be named and referenced, and `#[latch(enable = c)]` stalls. |
