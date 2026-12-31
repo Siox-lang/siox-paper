@@ -37,8 +37,7 @@ Phase 1 is complete; the
 [exit audit](phase1-audit.md) records source/requirement evidence, both passing
 225-program corpora, native VCD/FST parity and CLI acceptance. Further work is organized by
 AST/IR/LLVM/Output/API/std in [`TODO.md`](https://github.com/Siox-lang/sioxc/blob/main/TODO.md). Major product growth
-includes a stable scheduler API, VHPI for tools beside the VPI that cocotb
-[uses](interoperability.md#driving-a-design-with-cocotb), multi-file project
+includes a stable scheduler API, multi-file project
 tooling, and broader reusable std models; those are not blockers for the
 baseline compiler and simulator.
 
