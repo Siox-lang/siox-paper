@@ -2731,6 +2731,30 @@ slices at every width: `w[3..3]` is a one-element vector, as `w(3 downto 3)`
 is in VHDL, and `w[3]` is the element. Code generic over a width `W` therefore
 reads `w[W - 1..0]` the same way when `W` is 1.
 
+**Labels of a slice.** A slice keeps the labels of what it is taken from, as in
+VHDL. The range changes only where a new one is declared:
+
+```siox
+let v: [integer; 0..4] = [10, 11, 12, 13, 14];
+v[1..3][1]          // v[1], which is 11
+v[1..3][0]          // error: 0 is outside 1..3
+v[0..4][1..3][2]    // v[2]
+v[1..3]::left       // 1
+
+let s: [integer; 0..2] = v[1..3];   // s[0] is 11: `s` has a range of its own
+let t: [integer] = v[1..3];         // t[1] is 11: `t` has that of the slice
+```
+
+This holds for reads and writes, arrays and vectors, and either direction. An
+index that is not constant fails the test when it is outside the slice. A slice
+of an array with bounds known only at run time can be read, not written: write
+the element of the array itself.
+
+A parameter is a place like any other: `x: [integer; 0..2]` takes its elements
+by position and counts from 0, while `x: [integer]` or `x: unsigned` has the
+labels of its argument, so `x[x::left]` is its first element. A `Vec` and a
+`String` have labels of their own and count from 0, whatever is stored in them.
+
 A runtime scalar index is supported for packed vectors in hardware and native
 testbench code. Reads select one element and writes are read-modify-writes that
 preserve every other bit. A constant index outside the declared labels is a
