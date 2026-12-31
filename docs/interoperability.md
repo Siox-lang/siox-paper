@@ -361,15 +361,16 @@ The tests are ordinary cocotb tests. A tool sees the design so:
 
 `Logic` follows rule 1: `U`, `X`, `W` and `-` are read as `x`, `L` as `0` and
 `H` as `1`. A write has the four values of Verilog; `x` and `z` are `0` for a
-type that has neither. A write outside the range of its type changes nothing,
-and is an error the tool can ask for. cocotb does not ask.
+type that has neither. A write of a value that the type does not have ends
+the run as failed, with a message, as an assignment out of range does. The tool
+can ask for the error too; cocotb does not, and would go on.
 
 The order within a time step is that of Icarus Verilog. `RisingEdge` returns
 before the registers of that edge have changed, `ReadWrite` when the present time has
 settled, and `ReadOnly` when nothing can change any more. After a `Release` a
 register has what the design last assigned to it, as in VHDL; in Verilog a `reg`
 keeps the forced value. A signal that a connection computes can be written, but
-not forced.
+not forced; a `Force` on it ends the run too.
 
 A block that has a port with a view, or parameters, cannot be the top; put it in
 an entity that instantiates it.
