@@ -407,7 +407,15 @@ narrower than Rust's module-level field privacy: only implementations of
 that access only when declared in the type's own module, as one written by
 `#[derive]` always is; targeting a foreign type never grants representation
 access. Extensions from elsewhere must use
-traits and the type's public API. A type alias and a compiler kernel type are
+traits and the type's public API. A trait impl follows Rust's orphan rule
+(`E-P026`): the trait, or the implementing type, or a type argument of the trait
+before any bare type parameter, must belong to the same package, so
+`impl Add<integer, integer> for integer` in a program is an error and nothing a
+library defines changes its meaning; `core` and `std` are one package, each
+library its own. An operator word is part of its trait: a word no other package
+implements for those types (`"nxor"` on `unsigned`) is the program's own and
+legal, and two libraries that add the same one cannot be used together. `Assign`
+is exempt, so `impl<T> Assign<Box<T>> for T` stays legal. A type alias and a compiler kernel type are
 not new nominal owners, so neither may receive an inherent impl. Public
 function and method signatures, public struct fields, public entity ports, and
 other exported interfaces may not name private types; such an interface would
@@ -2046,11 +2054,17 @@ value goes (a variable, a field, an element, an argument, a result). A literal
 that does not fit is a compile error: `let s: signed<8> = 200;`,
 `let u: unsigned<8> = -1;`. A hexadecimal, octal or binary literal is a bit
 pattern: `let s: signed<8> = 0xFF;` is -1. A written conversion keeps the low
-bits: `unsigned<8>(n)`. Arithmetic of a vector and an `integer` still wraps in
-the vector: `u + n`, also for a negative `n`. A comparison of a vector with an
+bits: `unsigned<8>(n)`. `+`, `-`, `*` and the bitwise operators of a vector and
+an `integer` still wrap in the vector: `u + n`, also for a negative `n`. `/` and
+`%` count the number in full, as numeric_std does: 200 in an `unsigned<8>`
+divided by 300 is 0, and `u % 256` is `u`. A negative number that divides, or is
+divided by, an `unsigned` is an error (`E-P003` for a constant, a stop of the
+test otherwise); convert the vector first, `integer(u) / n`. A comparison of a vector with an
 `integer` compares the numbers, as numeric_std does: the integer is not cut to
 the vector's bits first, so 200 in an `unsigned<8>` is less than 300 and is not
-456. A constant beside a vector must still fit its bits. A metavalue in the
+456; a `signed<16>` holding 0xFFF0 equals -16 and `0xFFF0`, not 65520. A
+constant beside a vector in `+`, `-`, `*` or a bitwise operator must still fit
+its bits, also where both are constants. A metavalue in the
 vector makes the comparison false, and `!=` true.
 
 `integer(v)` and `natural(v)` give the number a vector holds, by its sign for a
@@ -3185,6 +3199,8 @@ semantics; operator traits extend the same syntax to std and user types
 
 **Boolean operators are boolean-per-bit.** `and`/`or`/`xor`/`nand`/`nor`/
 `xnor`/`not` are one family — there is no separate bitwise-vs-logical pair.
+Two vectors or arrays under one of them have one length (`E-P003` otherwise, as
+VHDL stops): `resize` the shorter.
 Their meaning is fixed by the operand type: on a `Bool` they are plain
 boolean; on a **bit-derived type** (`Bit`, `Logic`, `unsigned`, `signed`, any
 any bit-vector family) they apply **per bit and return the same bit array**, the
