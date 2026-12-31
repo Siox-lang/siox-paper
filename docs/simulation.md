@@ -140,10 +140,8 @@ compiler holds the same testbenches in VHDL).
   a test an output of the design still holds what it starts with; what the
   design computes from the declared values arrives a delta cycle later. A
   test waits before it reads the design: `await 1ns;`, as `wait for 1 ns;`.
-- **A variable the design or a second process sees is a signal.** A `let` of
-  the test that is connected to an instance, that another process (or a
-  concurrent statement such as `clk = not clk after 5ns;`) reads or writes,
-  or whose `::event` or `::old` is read, is a signal. What a process writes
+- **What the test declares is a signal.** A `let` of the test, outside its
+  processes, is a signal, also where one process alone uses it. What a process writes
   to it takes effect a delta cycle later, once the process waits: until then
   the design does not see it, the other processes running at that time read
   the old value, and so does the writer (`x = 5;` then `x` still reads the
@@ -151,9 +149,27 @@ compiler holds the same testbenches in VHDL).
   one, the last: `p = '1'; p = '0';` is no pulse, `p = '1'; await 1ns; p =
   '0';` is one. The order in which the processes of a delta cycle run
   therefore changes nothing.
-- **What only one process uses is its variable.** A `let` of the test that
-  one process alone reads and writes, a process-local `let` and a `static
-  let` are variables: a write is read at once, as a VHDL variable's.
+- **What a process declares is its variable.** A `let` inside a process and a
+  `static let` are variables: a write is read at once, as a VHDL variable's.
+
+  ```siox
+  let s: integer = 0;                 // signal s : integer := 0;
+  process {
+      let v: integer = 0;             // variable v : integer := 0;
+      s = s + 1; v = v + 1;
+      print!("{} {}", s, v);          // 0 1
+      await 0ns;                      // wait for 0 ns;
+      print!("{} {}", s, v);          // 1 1
+  }
+  ```
+
+  A count or a sum that is read back at once is therefore declared inside the
+  process. A test without a process, whose statements run in order, waits
+  between a write and a read of it.
+- **A list or a text is a variable wherever it stands.** A `Vec` or `String`
+  of the test changes in place, and every process sees each `push` at once.
+  VHDL has no signal of a type that grows; its testbenches use a shared
+  variable.
 - **The value a declaration gives is the value it starts with**, seen at
   once and no event, wherever the declaration stands.
 - **A wait for a time** that ends where a clock edge or another update is due

@@ -1599,8 +1599,8 @@ The rules are:
   duplicate).
 - Persistent signal assignments take effect at the end of the process/event
   step. Process-local `let` bindings update immediately. In a test, a `let`
-  of the entity that the design or a second process sees is such a signal;
-  one that a single process uses alone is that process's variable.
+  outside the processes is such a signal, whoever uses it; a `let` inside a
+  process is that process's variable.
 - Entity instances, persistent state declarations, constants, and helper
   functions are declared at impl scope, outside processes. Generate `for`/`if`
   constructs that create instances are also structural and stay outside.
@@ -4237,7 +4237,7 @@ rst = '1'; await 0fs; rst = '0' after 12ns;   // '1' for 12ns
 
 A signal declared with the value (`let rst: Bit = '1';`) needs only the delayed
 write. A plain write of a signal that its process never writes with a delay is
-written as before, and so is a variable that one process alone uses.
+written as before.
 
 A computed delay that is negative (`x = 1 after b - a;`) fails the test where
 the assignment is made, as in VHDL and as a negative `await` does: the error is
@@ -4664,8 +4664,8 @@ and an `await` suspends only that process. Clocks become ready regardless of
 where they are declared relative to stimulus. The fixed scheduler cooperatively
 dispatches ready entries in stable process-ID order on one host thread; it
 never runs one foreground process to completion before starting the others.
-A test's processes follow VHDL's rules for a testbench: a variable the design
-or a second process sees is a signal, written a delta cycle later, and the
+A test's processes follow VHDL's rules for a testbench: a `let` outside
+the processes is a signal, written a delta cycle later, and the
 design is read after a wait ([simulation.md](simulation.md), "A test is a
 VHDL testbench").
 Parallel host-thread execution remains a Phase 2 runtime optimization.
