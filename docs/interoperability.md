@@ -329,6 +329,9 @@ C interface of Verilog simulators, or VHPI, that of VHDL simulators:
 ./counter.sim --vhpi LIB ...
 ```
 
+How it works inside, and every difference from nvc and Icarus, is in
+[co-simulation.md](co-simulation.md).
+
 The run lasts until the tool ends it or waits for nothing more. It exits with
 0, with 1 when the design failed (an `assert!`, a value out of its range), and
 with 2 when it could not start.
