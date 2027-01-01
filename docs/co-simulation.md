@@ -151,7 +151,7 @@ VHPI, with `--vhpi LIB`. The tests are `tests/vpi.rs` and `tests/vhpi.rs`.
   | `Logic`, `Bit`, `Bool`, vectors of them, `unsigned`, `signed` | `vpiReg` | `std_logic`, `bit`, `boolean`, vectors of them |
   | `integer`, and a range that does not fit in 32 bits | signed `vpiReg` of 64 bits | `integer`; `vhpiLongIntVal` has all 64 bits |
   | another range | `vpiIntegerVar` | `integer` with that range |
-  | enum | `vpiEnumVar`; `vpiStringVal` is the variant's name | `vhpiEnumTypeDeclK`; the value is the position |
+  | enum | `vpiEnumVar`; the value is the number in the source, `vpiStringVal` the variant's name | `vhpiEnumTypeDeclK`; the value is the position |
   | `real` | `vpiRealVar` | `real` |
   | array | `vpiRegArray` | `vhpiArrayTypeDeclK` |
   | port | as any other | `vhpiPortDeclK` with its mode; none for one with a view |
