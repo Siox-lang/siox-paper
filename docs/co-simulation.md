@@ -43,6 +43,11 @@ build for a host or a tool has none (`with_groups(false)`).
   empty but for one signal, which the plugin fills;
 - `top.v`: `module Top(..);`, which calls the library and assigns the outputs.
 
+A generic entity has its arguments in `--top "Fifo<8, DEPTH = 16>"`, by position or by
+name. They are fixed in the library, so each choice is a block of its own with
+the arguments in its name, `Fifo_8_16`, and one simulation can have several.
+The entity in VHDL and the module in Verilog have no generics or parameters.
+
 The compiler puts the block in a generated test whose signals are its ports
 (`src/cosim.rs`). The host writes and reads those, so nothing after parsing
 knows of a host. `src/ir/outside.rs` lists the ports, `runtime/outside.c` turns
@@ -215,7 +220,7 @@ same on both, with the number of each delta cycle. These are left out of it:
   in that only, so capitals would not tell them apart.
 - `integer` has 64 bits. Read as `vhpiIntVal`, a value that does not fit in 32 is an error.
 
-**Not yet:** ports of the top with a view, generic entities, a tool's own `$` tasks
+**Not yet:** ports of the top with a view, a tool's own `$` tasks
 (`vpi_register_systf`), and strengths. In VHPI: `vhpi_schedule_transaction`, generics and
 constants, whole arrays of numbers or enums as one value, the names of struct and array types,
 and the callbacks at the start of a delta cycle or of its processes.

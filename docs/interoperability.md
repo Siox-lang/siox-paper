@@ -348,6 +348,9 @@ runner.build(sources=["counter.siox"], hdl_toplevel="Counter")
 runner.test(hdl_toplevel="Counter", test_module="test_counter", waves=True)
 ```
 
+The parameters of a generic entity are `parameters={"WIDTH": 8}` of `build`; on the
+command line they are in `--top "Counter<WIDTH = 8>"`.
+
 The tests are ordinary cocotb tests. With `hdl_toplevel_lang="vhdl"` in
 `runner.test` they go [through VHPI](#as-a-design-of-vhdl). Through VPI a tool
 sees the design so:
