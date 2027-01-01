@@ -57,9 +57,16 @@ the bridge for VHDL,
 | --- | --- | --- |
 | `Logic` / `Bit` | `std_logic` / `bit` | `wire` / `reg` 1 bit |
 | `[Logic; N]`, `unsigned<N>`, `signed<N>` | `std_logic_vector`, `unsigned`, `signed` `(N-1 downto 0)` | `[N-1:0]` (`signed` for `signed`) |
-| enum | not yet | not yet |
+| enum | a type of the package `Top_types` in `top.vhd` | `[n:0]`, the number of the value (`signed` if one is negative) |
 | `integer` | `integer` when its range fits, else `signed(63 downto 0)` | `[63:0]` signed |
 | `real` | `real` | `real` |
+
+A testbench in VHDL uses the enum with `use work.top_types.all;`. Its literals are
+the variants in the order of their numbers. One that VHDL could not tell from another or from a type is an
+extended identifier (`\high\` beside `High`). The module in Verilog has a constant
+for each value, `dut.State_Run`. The numbers are those that the source gives
+(`High = 5`), not what the compiler stores. An unknown value is what an
+unset value of the type is, and a number that no value has ends the simulation as failed.
 
 **The bridge for VHDL** shares the host's delta cycles, one for one. If the block settled
 within one cycle of the host, a register on a clock that the block makes would
@@ -106,7 +113,7 @@ the Verilog code is one for the block too, and a clock that the block makes
 reaches Verilog later than the clock it is made from, as one assigned with `<=`
 does.
 
-**Not yet:** enum ports, arrays of vectors, `inout` ports (a deposit is not a driver, and
+**Not yet:** arrays of vectors or enums, `inout` ports (a deposit is not a driver, and
 nvc rejects `inout` across its own mixed-language boundary too), and VHDL foreign
 architectures (not in nvc). A second instance of one block in a host is an error: the state
 of a design is global data of its library ([multiprocess.md](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/multiprocess.md)).
