@@ -72,7 +72,7 @@ unset value of the type is, and a number that no value has ends the simulation a
 within one cycle of the host, a register on a clock that the block makes would
 read an input before it had changed.
 
-1. At the start of the simulation find the one instance of the shell and its
+1. At the start of the simulation find the instances of the shell and their
    ports, and have a change of an input call back.
 2. A change asks for a call at the end of the processes of that delta cycle
    (`vhpiCbEndOfProcesses`), once however many inputs change.
@@ -115,8 +115,14 @@ does.
 
 **Not yet:** arrays of vectors or enums, `inout` ports (a deposit is not a driver, and
 nvc rejects `inout` across its own mixed-language boundary too), and VHDL foreign
-architectures (not in nvc). A second instance of one block in a host is an error: the state
-of a design is global data of its library ([multiprocess.md](https://github.com/Siox-lang/sioxc/blob/main/docs/proposals/multiprocess.md)).
+architectures (not in nvc).
+
+**Several instances.** The state of a design is global data of its library. So the
+first instance uses the library the host loaded, and each further one a copy of
+it, which the bridge loads from memory (`sx_outside_another` in
+`runtime/outside.c`). The copies share nothing and have their own callbacks; one costs
+about 0.2 MB for a small block, and an open file. A message names the instance:
+`Top (tb.dut): the block failed`.
 
 ## A tool that drives a Siox design
 
