@@ -1594,10 +1594,10 @@ The rules are:
   assignment outside a process and each instance output connected to the name
   is a source. A type with `Resolve` folds them (`'0'` against `'1'` on a
   `Logic` is `'X'`); on any other type two sources are `E-P014`. A process
-  drives the elements of a vector that it assigns and no other; one that it
+  drives the fields and the elements that it assigns and no other; one that it
   picks with an index known only when it runs may be any, so that is a source
-  of the whole vector. A struct or an array of several signals is not resolved
-  in a test yet: the last write wins.
+  of all of them. A name that starts with what only the run gives (a function
+  with a `static let`) is not resolved in a test yet: the last write wins.
 - Any assignment may carry a label, concurrent or inside a process, including
   indexed, field, compound and `after`-delayed ones: `sum: y = a + b;`,
   `step: n = n + 1;`. Like a process label it is never required and never
