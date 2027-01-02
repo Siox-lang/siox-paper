@@ -78,10 +78,10 @@ earliest pending event and advances to it:
   clock generator. It is VHDL's concurrent `clk <= not clk after 5 ns;`, a
   process sensitive to `clk`: the statement runs at time zero, wherever it is
   declared, and again each time `clk` changes. Multiple clocks interleave on
-  the one wheel with real timestamps. Inside a process the same statement is
-  one delayed write: a process runs its statements once, as a VHDL process
-  ending in `wait;` does, so `process { clk = not clk after 5ns; }` toggles
-  `clk` once.
+  the one wheel with real timestamps. Alone in a process the same
+  statement is the same clock: a process of a test without `await` follows
+  what it reads, as VHDL's `process (all)`. In a process that waits it is one
+  delayed write, made once.
 - **Delayed assignments.** The Process runtime recognizes the concurrent
   self-toggle above as a free-running clock and executes one-shot writes to
   static targets with exact-width captured values. One-shot writes use VHDL's
