@@ -1593,10 +1593,11 @@ The rules are:
   as an entity is: each of its processes that assigns a name it declares, each
   assignment outside a process and each instance output connected to the name
   is a source. A type with `Resolve` folds them (`'0'` against `'1'` on a
-  `Logic` is `'X'`); on any other type two sources are `E-P014`. This holds
-  for a name that is one signal and assigned whole; a struct or an array of
-  signals, and a name written in part (an element, a field, a slice), are not
-  resolved in a test yet: the last write wins.
+  `Logic` is `'X'`); on any other type two sources are `E-P014`. A process
+  drives the elements of a vector that it assigns and no other; one that it
+  picks with an index known only when it runs may be any, so that is a source
+  of the whole vector. A struct or an array of several signals is not resolved
+  in a test yet: the last write wins.
 - Any assignment may carry a label, concurrent or inside a process, including
   indexed, field, compound and `after`-delayed ones: `sum: y = a + b;`,
   `step: n = n + 1;`. Like a process label it is never required and never
