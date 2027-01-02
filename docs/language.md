@@ -1593,10 +1593,11 @@ The rules are:
   as an entity is: each of its processes that assigns a name it declares, each
   assignment outside a process and each instance output connected to the name
   is a source. A type with `Resolve` folds them (`'0'` against `'1'` on a
-  `Logic` is `'X'`); on any other type two sources are `E-P014`. This holds
-  for a name that is one signal and assigned whole; a struct or an array of
-  signals, and a name written in part (an element, a field, a slice), are not
-  resolved in a test yet: the last write wins.
+  `Logic` is `'X'`); on any other type two sources are `E-P014`. A process
+  drives the elements of a vector that it assigns and no other; one that it
+  picks with an index known only when it runs may be any, so that is a source
+  of the whole vector. A struct or an array of several signals is not resolved
+  in a test yet: the last write wins.
 - Any assignment may carry a label, concurrent or inside a process, including
   indexed, field, compound and `after`-delayed ones: `sum: y = a + b;`,
   `step: n = n + 1;`. Like a process label it is never required and never
@@ -1618,6 +1619,8 @@ The rules are:
 
 Event control within a process is inferred. No VHDL-style explicit sensitivity
 list is needed.
+This holds in a test as in an entity; a process that waits has no sensitivity
+there, as in VHDL.
 
 This process:
 
@@ -4233,11 +4236,18 @@ rst = '0' after 12ns;       // one-shot: applied 12ns from now
 
 Outside a process the self-toggle is VHDL's concurrent
 `clk <= not clk after 5 ns;`, a process sensitive to `clk`: it runs at time
-zero and again each time `clk` changes, so the clock runs free. Inside a
-process the same statement is one delayed write like any other. A process
-runs its statements once, as a VHDL process ending in `wait;` does, so
-`process { clk = not clk after 5ns; }` toggles `clk` once, at 5 ns, and is no
-clock.
+zero and again each time `clk` changes, so the clock runs free. Alone in a
+process it is the same clock, as in VHDL's `process (all)`: the process has no
+`await`, so it follows what it reads. In a process that waits it is one delayed
+write like any other, and is made once.
+
+**A process of a test that waits runs its statements once**, as a VHDL process
+ending in `wait;` does. One without `await`, also in what it calls, follows
+what it reads, as one of an entity does ([3.11](#311-processes-are-concurrent-their-bodies-are-sequential)):
+`process { c = b + 1; }` runs at time zero and at each change of `b`, and so
+does a process that only checks or prints `b`. One that reads no signal runs
+once. A test ends when its processes that run once have ended; those that
+follow what they read do not keep it going.
 
 `after` is **not a keyword** — like `not` and `await` it is a plain
 identifier recognized by position (between an assignment's value and `;`),
@@ -4247,7 +4257,7 @@ the after-form is the one generator.)
 
 The Process runtime recognizes the self-toggle outside a process as a
 free-running clock and queues one-shot writes, the self-toggle inside a
-process among them, with their exact-width value, packed X/Z companion
+process that waits among them, with their exact-width value, packed X/Z companion
 plane and physical target offset captured at schedule time. Static and
 dynamically indexed/field targets use the same queue; later selector changes
 cannot retarget a pending write. One-shot writes use VHDL default-inertial waveform semantics: the pulse
